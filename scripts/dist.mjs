@@ -13,6 +13,10 @@ const open = {
   appId: parseConfig(null).appId,
   files: ['LICENSE', '!config.json', '!installer', '!installer/**', '!lib/source-root.txt'],
   directories: { output: 'dist-public' },
+  // 내려받는 용량을 줄인다. 앱은 한국어뿐이고 en-US 는 Chromium 의 기본 언어다.
+  electronLanguages: ['ko', 'en-US'],
+  compression: 'maximum',
+  nsis: { differentialPackage: false },
 };
 
 const isPublic = process.argv.includes('--public');

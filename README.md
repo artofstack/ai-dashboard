@@ -2,7 +2,17 @@
 
 Claude·Codex CLI, 데스크톱 앱, 플러그인(pstack, taste-skill, stageshow, hallmark, frontend-design, Claude 와 Codex 각각)의 버전과 최신 여부, 토큰 사용량을 보여주는 데스크톱 앱입니다.
 
-## 설치와 실행
+## 내려받기
+
+[Releases](https://github.com/artofstack/ai-dashboard/releases) 에서 `AI-Dashboard-Setup-<버전>.exe` 를 받아 실행합니다. Windows 64비트용이고 관리자 권한은 필요 없습니다. 화면은 한국어만 지원합니다(Korean UI only).
+
+코드 서명이 없어서 처음 실행할 때 "Windows의 PC 보호" 창이 뜰 수 있습니다. Releases 에 적힌 SHA-256 값이 받은 파일과 같은지 확인한 다음 **추가 정보 → 실행**을 누르세요.
+
+```powershell
+Get-FileHash .\AI-Dashboard-Setup-*.exe -Algorithm SHA256
+```
+
+## 소스로 실행
 
 ```bash
 npm install
@@ -126,14 +136,16 @@ Nexus 주소와 저장소 이름은 [회사 설정](#회사-설정-선택)에서
 
 인터넷이 되는 PC 에서 다음을 실행하면 `dist\AI-Dashboard-Setup-<버전>.exe` 가 나옵니다. Electron 은 `node_modules\electron\dist` 에 있는 것을 그대로 넣고, 플러그인은 빌드할 때 GitHub 에서 최신판을 받아 넣으므로(`scripts/bundle-plugins.mjs`) 설치 파일 하나만 업무망 PC 로 옮기면 됩니다. 업무망 플러그인을 새 버전으로 올리려면 설치 파일을 다시 만들어 배포합니다.
 
-`config.json` 과 `installer/` 가 있으면 설치 파일에 함께 들어갑니다. 회사 밖에 공개할 설치 파일은 다음 명령으로 만듭니다. 회사 설정과 플러그인 사본을 빼고 인터넷 전용으로 `dist-public\` 에 만듭니다.
-
-```bash
-npm run dist:public
-```
+`config.json` 과 `installer/` 가 있으면 설치 파일에 함께 들어갑니다.
 
 ```bash
 npm run dist
+```
+
+회사 밖에 공개할 설치 파일은 다음 명령으로 만듭니다. 회사 설정과 플러그인 사본을 빼고 인터넷 전용으로 `dist-public\` 에 만듭니다. 내려받는 용량을 줄이려고 Electron 언어 파일은 한국어와 영어만 넣고 최대로 압축하므로 1~2분 걸립니다.
+
+```bash
+npm run dist:public
 ```
 
 ### 플러그인이 바뀌었을 때 만들기
