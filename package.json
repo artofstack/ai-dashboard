@@ -1,0 +1,53 @@
+{
+  "name": "ai-dashboard",
+  "version": "0.1.112",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/make-icon.mjs",
+    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1",
+    "dist": "node scripts/bundle-plugins.mjs && node scripts/dist.mjs",
+    "dist:public": "node scripts/dist.mjs --public",
+    "bundle-plugins": "node scripts/bundle-plugins.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0"
+  },
+  "description": "Claude·Codex 버전과 토큰 사용량 대시보드",
+  "author": "AI Dashboard",
+  "build": {
+    "productName": "AI Dashboard",
+    "electronDist": "node_modules/electron/dist",
+    "asar": false,
+    "files": [
+      "electron/**",
+      "lib/**",
+      "panels/**",
+      "public/**",
+      "assets/**",
+      "installer/**",
+      "config.json",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "AI Dashboard",
+      "artifactName": "AI-Dashboard-Setup-${version}.exe"
+    }
+  }
+}

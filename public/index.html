@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'">
+  <title>AI Dashboard</title>
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/quota.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-tools">
+      <div class="brand">AI<span>dashboard</span><small id="app-version" class="app-version" title="지금 실행 중인 AI Dashboard 버전"></small></div>
+      <nav class="view-switch" aria-label="앱 화면">
+        <button id="view-dashboard" type="button" aria-controls="dashboard-view" aria-current="page">대시보드</button>
+        <button id="view-quota" type="button" aria-controls="quota-view">구독 잔여량</button>
+      </nav>
+      <div id="dashboard-tools">
+      <button id="history" class="tool" type="button" aria-pressed="false" title="Claude·Codex CLI 와 앱, pstack 의 버전이 오른 기록과 그때 바뀐 내용을 봅니다">업데이트 기록</button>
+      <button id="report" class="tool" type="button" title="버전·패키지 상태와 최근 로그를 바탕화면에 텍스트 파일로 저장합니다">오류 리포트</button>
+      <button id="installer" class="tool" type="button" hidden title="설치파일 만들기.cmd 를 실행합니다. 끝나면 release 폴더가 열립니다">설치파일 만들기</button>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <p id="updated" class="sync" role="status"><span class="sync-label">불러오는 중</span></p>
+      <button id="refresh" type="button">새로고침</button>
+    </div>
+  </header>
+  <main class="grid" id="dashboard-view">
+    <div class="slot" data-slot="left">
+      <div id="summary" class="summary" hidden></div>
+    </div>
+    <div class="slot slot-center" data-slot="center"></div>
+    <div class="slot" data-slot="right"></div>
+  </main>
+  <main id="quota-view" aria-label="구독 잔여량" hidden></main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

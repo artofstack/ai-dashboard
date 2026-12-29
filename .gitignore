@@ -1,0 +1,30 @@
+node_modules/
+
+# 빌드 결과. npm run release 로 다시 만든다.
+dist/
+dist-public/
+release/
+lib/source-root.txt
+
+# GitHub 에서 받아 오는 플러그인. npm run bundle-plugins 로 다시 받는다.
+bundle/
+
+# 회사마다 다른 설정과 사내 배포 파일. config.example.json 을 복사해 config.json 을 만든다.
+/config.json
+/installer/
+/office-skills-bundle/
+/office-skills-delivery/
+
+# 이 PC 에서만 쓰는 연결 방식과 사내 기획안
+/local/
+/design/claude-quota-proposal.html
+
+# 비밀 정보와 로컬 설정
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+.claude/settings.local.json
+
+*.log

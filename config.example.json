@@ -1,0 +1,9 @@
+{
+  "nexus": {
+    "url": "https://nexus.example.com/",
+    "npmRepository": "npm-group",
+    "claudeDownloadsRepository": "claude-downloads"
+  },
+  "claudeInstaller": "installer/claude-desktop/claude-desktop.bat",
+  "appId": "com.example.ai-dashboard"
+}

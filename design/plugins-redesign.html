@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>플러그인 패널 시안</title>
+<style>
+/* 지금 대시보드의 색과 글꼴을 그대로 쓴다. 외부 글꼴은 쓰지 않는다(업무망·CSP). */
+:root {
+  color-scheme: dark;
+  --bg: #0a0908;
+  --surface: #110e0c;
+  --surface-2: #17130f;
+  --line: #2b221d;
+  --line-soft: #211a16;
+  --accent: #f0805a;
+  --accent-soft: rgba(240, 128, 90, 0.12);
+  --text: #efe7e1;
+  --muted: #9a8e86;
+  --faint: #6f645d;
+  --good: #7fc8a0;
+  --warning: #e8c15a;
+  --warning-soft: rgba(232, 193, 90, 0.1);
+  --critical: #ff8f7a;
+  --series-claude: #e8683a;
+  --series-codex: #3a8fd0;
+  --sans: "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font: 14px/1.5 var(--sans);
+  font-feature-settings: "tnum";
+}
+button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+}
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* 시안 안내 띠 */
+.mock-bar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 20px; border-bottom: 1px dashed var(--line);
+  font-size: 12px; color: var(--muted);
+}
+.mock-bar b { color: var(--accent); font-weight: 600; }
+.mock-bar label { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 20px; border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; font-size: 17px; color: var(--accent); }
+.brand span { margin-left: 4px; font-weight: 400; color: var(--text); }
+.topbar-status { font: 12px var(--mono); color: var(--muted); }
+
+.grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 520px minmax(0, 1fr); }
+.left { border-right: 1px solid var(--line); overflow-y: auto; }
+.center { overflow-y: auto; }
+
+/* ───────── 플러그인 패널 ───────── */
+.panel { padding: 14px 20px 20px; }
+.panel-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.panel-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.panel-meta { font-size: 12px; color: var(--faint); }
+.panel-meta .warn { color: var(--warning); }
+.panel-action {
+  margin-left: auto; padding: 3px 10px; border: 1px solid var(--warning); border-radius: 4px;
+  color: var(--warning); font-size: 12px;
+  transition: background 0.2s var(--ease), transform 0.12s var(--ease);
+}
+.panel-action:hover { background: var(--warning-soft); }
+.panel-action:active { transform: translateY(1px); }
+
+.filters { display: flex; gap: 4px; margin-bottom: 10px; }
+.filter {
+  padding: 3px 10px; border-radius: 4px; font-size: 12px; color: var(--muted);
+  transition: color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.filter:hover { color: var(--text); }
+.filter[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
+.filter .n { margin-left: 4px; font-family: var(--mono); color: var(--faint); }
+
+.plugins { list-style: none; margin: 0; padding: 0; }
+.plugin {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start;
+  margin-inline: -10px; padding: 10px 10px 10px 12px;
+  border-radius: 6px; border-left: 2px solid transparent;
+  cursor: pointer;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.plugin + .plugin::before {
+  content: ""; position: absolute; top: 0; left: 12px; right: 10px; border-top: 1px solid var(--line-soft);
+}
+.plugin:hover { background: var(--surface); }
+.plugin:hover::before, .plugin:hover + .plugin::before,
+.plugin[aria-current="true"]::before, .plugin[aria-current="true"] + .plugin::before { border-color: transparent; }
+.plugin[aria-current="true"] { background: var(--surface-2); border-left-color: var(--accent); }
+
+.plugin-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.plugin-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+.plugin[aria-current="true"] .plugin-name { color: var(--accent); }
+.plugin-ver { font: 12px var(--mono); color: var(--faint); }
+.plugin-desc {
+  grid-column: 1; margin: 0; font-size: 12px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.plugin-agents { grid-column: 1; display: flex; gap: 6px; margin-top: 4px; }
+
+/* 에이전트별 상태 배지: 색 네모 + 이름 + 상태 글자 */
+.agent {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 1px 8px 1px 6px; border: 1px solid var(--line); border-radius: 3px;
+  font-size: 11px; color: var(--muted); white-space: nowrap;
+}
+.agent .sw { width: 7px; height: 7px; border-radius: 1px; }
+.sw-claude { background: var(--series-claude); }
+.sw-codex { background: var(--series-codex); }
+.agent .st-ok { color: var(--good); }
+.agent .st-up { color: var(--warning); }
+.agent .st-off { color: var(--faint); }
+.agent.is-up { border-color: rgba(232, 193, 90, 0.35); }
+.agent.is-off { border-style: dashed; }
+
+.plugin-side { grid-row: 1 / span 3; grid-column: 2; display: flex; align-items: center; gap: 4px; align-self: center; }
+.btn {
+  padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; white-space: nowrap;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease), transform 0.12s var(--ease);
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn-up { border-color: var(--warning); color: var(--warning); }
+.btn-up:hover { border-color: var(--warning); color: var(--warning); background: var(--warning-soft); }
+.btn-ghost { border-color: transparent; color: var(--faint); }
+.more {
+  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 4px; color: var(--faint);
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.more:hover { background: var(--surface-2); color: var(--text); }
+.menu {
+  position: absolute; right: 10px; top: 44px; z-index: 2; min-width: 168px;
+  padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2);
+  box-shadow: 0 12px 28px rgba(5, 3, 2, 0.6);
+}
+.menu button { display: block; width: 100%; padding: 6px 10px; border-radius: 4px; text-align: left; font-size: 12px; }
+.menu button:hover { background: var(--surface); }
+.menu .danger { color: var(--critical); }
+.menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
+
+/* 삭제 확인: window.confirm 대신 행 안에서 묻는다 */
+.confirm {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 6px;
+  padding: 6px 10px; border-radius: 4px; background: rgba(255, 143, 122, 0.08); font-size: 12px;
+}
+.confirm span { flex: 1; color: var(--critical); }
+
+.progress { grid-column: 1; margin-top: 6px; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.bar { flex: 0 0 120px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 40%; background: var(--warning); animation: slide 1.2s var(--ease) infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+.empty { padding: 18px 2px; font-size: 12px; color: var(--faint); }
+
+/* ───────── 팁 화면 ───────── */
+.tips { max-width: 760px; padding: 18px 28px 40px; }
+.tips-top { display: flex; align-items: flex-start; gap: 12px; }
+.tips-kicker { font: 11px var(--mono); color: var(--faint); letter-spacing: 0.02em; }
+.tips-title { margin: 2px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.tips-close { margin-left: auto; padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; color: var(--muted); }
+.tips-close:hover { color: var(--accent); border-color: var(--accent); }
+.tips-summary { max-width: 62ch; margin: 10px 0 0; color: var(--muted); text-wrap: pretty; }
+
+/* 섹션 바로가기: 스크롤해도 위에 붙어 있다 */
+.tips-nav {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; gap: 2px; flex-wrap: wrap;
+  margin: 16px -28px 0; padding: 8px 28px;
+  background: linear-gradient(var(--bg) 80%, rgba(10, 9, 8, 0));
+}
+.tips-nav a {
+  padding: 3px 10px; border-radius: 4px; font-size: 12px; color: var(--muted); text-decoration: none;
+  transition: color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.tips-nav a:hover { color: var(--text); background: var(--surface); }
+.tips-nav a.on { color: var(--accent); background: var(--accent-soft); }
+
+/* 많이 쓰는 명령 3개를 맨 위에 */
+.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.quick-item {
+  padding: 10px 12px 12px; border-radius: 6px; background: var(--surface); text-align: left;
+  transition: background 0.2s var(--ease), transform 0.12s var(--ease);
+}
+.quick-item:hover { background: var(--surface-2); }
+.quick-item:active { transform: scale(0.99); }
+.quick-item code { display: block; font: 12px var(--mono); color: var(--accent); }
+.quick-item span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+.tips-section { margin-top: 26px; scroll-margin-top: 48px; }
+.tips-h { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.cmds { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-soft); }
+.cmd {
+  display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: baseline;
+  padding: 8px 0; border-bottom: 1px solid var(--line-soft);
+}
+.cmd.note { grid-template-columns: 1fr; }
+.copy {
+  justify-self: start; position: relative; max-width: 100%;
+  padding: 1px 8px; border: 1px solid var(--line); border-radius: 4px;
+  font: 12px/1.6 var(--mono); color: var(--accent); text-align: left; overflow-wrap: anywhere;
+  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.copy:hover { border-color: var(--accent); background: var(--accent-soft); }
+.copy.done { border-color: var(--good); color: var(--good); }
+.cmd p { margin: 0; font-size: 13px; text-wrap: pretty; }
+.cmd.note p { color: var(--muted); }
+.cmd.note p::before { content: "—"; margin-right: 8px; color: var(--faint); }
+
+/* 변경점 주석 */
+.callout {
+  display: none; margin: 6px 0 0; padding: 6px 10px; border-left: 2px solid var(--series-codex);
+  background: rgba(58, 143, 208, 0.08); font-size: 11px; color: #a9c8e3; line-height: 1.5;
+}
+body.show-notes .callout { display: block; }
+.callout b { color: #d6e6f3; font-weight: 600; }
+
+@media (max-width: 960px) {
+  html, body { height: auto; }
+  .grid { display: block; }
+  .left { border-right: 0; border-bottom: 1px solid var(--line); }
+  .tips { padding-inline: 16px; }
+  .tips-nav { margin-inline: -16px; padding-inline: 16px; }
+  .quick { grid-template-columns: 1fr; }
+  .cmd { grid-template-columns: 1fr; gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body class="show-notes">
+<div class="mock-bar">
+  <b>시안</b> 플러그인 패널 + 팁 화면 · 실제 코드가 아닌 정적 목업입니다. 버전과 상태는 예시 값입니다.
+  <label><input type="checkbox" id="notes" checked> 변경점 보기</label>
+</div>
+
+<header class="topbar">
+  <div class="brand">AI<span>dashboard</span></div>
+  <div class="topbar-status">11:42 갱신</div>
+</header>
+
+<main class="grid">
+  <!-- ───── 왼쪽: 플러그인 패널 ───── -->
+  <aside class="left">
+    <section class="panel" aria-labelledby="plugins-title">
+      <div class="panel-head">
+        <h2 class="panel-title" id="plugins-title">플러그인</h2>
+        <span class="panel-meta">6개 · <span class="warn">업데이트 2</span></span>
+        <button class="panel-action" type="button">모두 업데이트</button>
+      </div>
+      <p class="callout"><b>① 패널 머리줄</b> 개수와 업데이트 수를 한눈에 보고, 업데이트가 있을 때만 "모두 업데이트" 가 나타납니다.</p>
+
+      <div class="filters" role="group" aria-label="보기">
+        <button class="filter" type="button" aria-pressed="true" data-f="all">전체<span class="n">6</span></button>
+        <button class="filter" type="button" aria-pressed="false" data-f="up">업데이트<span class="n">2</span></button>
+        <button class="filter" type="button" aria-pressed="false" data-f="off">미설치<span class="n">1</span></button>
+      </div>
+
+      <ul class="plugins" id="plugins"></ul>
+      <p class="callout"><b>② 카드 대신 행</b> 테두리 상자를 없애고 이름 아래에 한 줄 설명을 붙였습니다. 팁을 열지 않아도 무슨 플러그인인지 압니다. 행 전체를 누르면 팁이 열립니다.</p>
+      <p class="callout"><b>③ Claude·Codex 배지</b> 두 줄로 나뉘던 버전·상태를 배지 하나씩으로 줄였습니다. 업데이트가 있는 쪽만 노란 테두리, 안 깔린 쪽은 점선입니다.</p>
+      <p class="callout"><b>④ 버튼 정리</b> 오른쪽에는 할 일이 있을 때만 버튼 하나(업데이트/설치)가 보입니다. 삭제는 ⋯ 메뉴로 옮기고, 확인 창 대신 행 안에서 묻습니다.</p>
+    </section>
+  </aside>
+
+  <!-- ───── 가운데: 팁 화면 ───── -->
+  <section class="center" aria-label="사용 팁">
+    <article class="tips" id="tips"></article>
+  </section>
+</main>
+
+<script>
+const PLUGINS = [
+  { id: 'pstack', name: 'pstack', ver: '0.9.160', desc: '일하는 방식을 잡아 주는 스킬 모음. 설계, 버그, 검토 절차', claude: ['ok', '최신'], codex: ['up', '↑ 0.9.162'] },
+  { id: 'taste-skill', name: 'taste-skill', ver: '2.1.4', desc: 'AI 티 안 나는 랜딩·소개 페이지 디자인', claude: ['up', '↑ 2.2.0'], codex: ['ok', '최신'] },
+  { id: 'stageshow', name: 'stageshow', ver: '1.3.0', desc: '제품처럼 보이는 가짜 UI와 커서 데모 애니메이션', claude: ['ok', '최신'] },
+  { id: 'astryx', name: 'astryx', ver: '0.7.2', desc: 'Astryx 디자인 시스템 컴포넌트·템플릿 안내', claude: ['ok', '최신'], codex: ['off', '설치 안 됨'] },
+  { id: 'hallmark', name: 'hallmark', ver: '1.0.8', desc: '테마 50개 중 골라 새 웹 페이지 디자인', claude: ['ok', '최신'] },
+  { id: 'frontend-design', name: 'frontend-design', ver: '1.4.1', desc: 'Anthropic 화면 디자인 스킬. 앱 화면도 다룸', claude: ['ok', '최신'] },
+];
+
+const TIPS = {
+  pstack: {
+    summary: 'Claude Code 가 일하는 방식을 잡아 주는 스킬 모음입니다. 여러 파일을 고치거나 설계가 필요한 일, 원인을 모르는 버그는 세션 시작 훅이 알아서 poteto-mode 로 보냅니다.',
+    quick: [
+      ['/pstack:poteto-mode', '작업 종류에 맞는 절차로 계획부터 검증까지'],
+      ['/pstack:how', '이 코드가 어떻게 동작하는지 설명'],
+      ['/pstack:thermos', '버그·보안 + 코드 품질 검토를 한 번에'],
+    ],
+    sections: [
+      ['일을 맡길 때', [
+        ['/pstack:poteto-mode', '작업 종류(기능, 버그, 리팩터링, 성능)에 맞는 절차를 골라 계획, 구현, 검증까지 진행합니다.'],
+        ['/pstack:architect', '코드를 쓰기 전에 타입과 함수 시그니처, 모듈 구조부터 잡습니다.'],
+        ['/pstack:tdd', '실패하는 테스트를 먼저 쓰고 고칩니다. 테스트 위치가 분명할 때만 씁니다.'],
+        ['/pstack:arena', '여러 모델이 같은 작업을 따로 해 보고 가장 나은 안에 좋은 부분을 합칩니다.'],
+      ]],
+      ['이해하고 싶을 때', [
+        ['/pstack:how', '이 코드가 어떻게 동작하는지, 어디에 두는 게 맞는지 설명합니다.'],
+        ['/pstack:why', '왜 이렇게 만들었는지, 언제부터 이렇게 됐는지 근거를 찾아 답합니다.'],
+        ['/pstack:teach', 'how 와 why 를 함께 돌려 처음 보는 사람도 이해하게 풀어 줍니다.'],
+      ]],
+      ['검토할 때', [
+        ['/pstack:interrogate', '여러 모델이 변경이나 설계를 깨 보려고 덤빕니다. 재현된 문제만 보고합니다.'],
+        ['/pstack:thermos', '버그·보안 검토와 코드 품질 검토를 동시에 돌려 한 번에 정리합니다.'],
+      ]],
+      ['설정', [
+        ['/pstack:setup-pstack', '역할별 모델과 세션 시작 훅을 설정합니다. 다시 돌리면 덮어씁니다.'],
+        [null, '"bug-fix: opus @xhigh" 처럼 모델 뒤에 생각 수준을 붙일 수 있습니다.'],
+        [null, '자동 라우팅이 번거로우면 시트에 "session hook: off" 를 적습니다.'],
+      ]],
+    ],
+  },
+};
+const fallbackTips = (p) => ({
+  summary: p.desc + '.',
+  quick: [[`/${p.id}:${p.id}`, '직접 부릅니다'], ['말로 요청', '"…만들어 줘" 처럼 말해도 알아서 씁니다'], ['알아 두기', '자세한 팁은 실제 데이터로 채웁니다']],
+  sections: [['부르는 법', [[`/${p.id}:${p.id}`, '직접 부릅니다.'], [null, '시안에서는 pstack 만 내용을 채웠습니다.']]]],
+});
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let current = 'pstack';
+let filter = 'all';
+let openMenu = null;
+let confirming = null;
+let updating = 'taste-skill';
+
+function badge(kind, [st, text]) {
+  const cls = { ok: 'st-ok', up: 'st-up', off: 'st-off' }[st];
+  const label = kind === 'claude' ? 'Claude' : 'Codex';
+  return `<span class="agent ${st === 'up' ? 'is-up' : ''} ${st === 'off' ? 'is-off' : ''}">
+    <span class="sw sw-${kind}"></span>${label} <span class="${cls}">${st === 'ok' ? '✓ ' : ''}${esc(text)}</span></span>`;
+}
+const hasUp = (p) => [p.claude, p.codex].some((a) => a?.[0] === 'up');
+const hasOff = (p) => [p.claude, p.codex].some((a) => a?.[0] === 'off');
+
+function renderPlugins() {
+  const list = PLUGINS.filter((p) => filter === 'all' || (filter === 'up' ? hasUp(p) : hasOff(p)));
+  $('#plugins').innerHTML = list.length ? list.map((p) => {
+    const action = updating === p.id ? '' : hasUp(p)
+      ? `<button class="btn btn-up" type="button" data-act="up">업데이트</button>`
+      : hasOff(p) ? `<button class="btn" type="button" data-act="install">Codex 설치</button>` : '';
+    return `<li class="plugin" tabindex="0" data-id="${p.id}" aria-current="${p.id === current}">
+      <div class="plugin-title"><span class="plugin-name">${esc(p.name)}</span><span class="plugin-ver">${p.ver}</span></div>
+      <div class="plugin-side">${action}
+        <button class="more" type="button" aria-label="${esc(p.name)} 메뉴" aria-expanded="${openMenu === p.id}" data-act="menu">⋯</button>
+      </div>
+      <p class="plugin-desc">${esc(p.desc)}</p>
+      <div class="plugin-agents">${badge('claude', p.claude)}${p.codex ? badge('codex', p.codex) : ''}</div>
+      ${updating === p.id ? `<div class="progress"><span class="bar"><i></i></span>Claude 업데이트 중 · 앞 작업이 끝나기를 기다리는 중</div>` : ''}
+      ${openMenu === p.id ? `<div class="menu" role="menu">
+        <button type="button" role="menuitem" data-act="tips">사용 팁 열기</button>
+        <button type="button" role="menuitem">저장소 열기</button>
+        <button type="button" role="menuitem">다시 확인</button><hr>
+        <button type="button" role="menuitem" class="danger" data-act="ask-rm">Claude 에서 삭제</button>
+        ${p.codex && p.codex[0] !== 'off' ? '<button type="button" role="menuitem" class="danger" data-act="ask-rm">Codex 에서 삭제</button>' : ''}
+      </div>` : ''}
+      ${confirming === p.id ? `<div class="confirm"><span>${esc(p.name)} 을(를) Claude 에서 삭제할까요? 다시 설치할 수 있습니다.</span>
+        <button class="btn btn-ghost" type="button" data-act="cancel">취소</button>
+        <button class="btn" type="button" data-act="rm" style="border-color:var(--critical);color:var(--critical)">삭제</button></div>` : ''}
+    </li>`;
+  }).join('') : `<li class="empty">${filter === 'up' ? '업데이트할 플러그인이 없습니다. 모두 최신입니다.' : '모든 플러그인이 설치돼 있습니다.'}</li>`;
+}
+
+function renderTips() {
+  const p = PLUGINS.find((x) => x.id === current);
+  const t = TIPS[current] ?? fallbackTips(p);
+  const slug = (i) => `s-${i}`;
+  $('#tips').innerHTML = `
+    <div class="tips-top">
+      <div><div class="tips-kicker">사용 팁 · ${esc(p.name)} ${p.ver}</div>
+      <h2 class="tips-title">${esc(p.name)}</h2></div>
+      <button class="tips-close" type="button">닫기 Esc</button>
+    </div>
+    <p class="tips-summary">${esc(t.summary)}</p>
+    <nav class="tips-nav" aria-label="섹션">
+      <a href="#quick" class="on">자주 쓰는 것</a>
+      ${t.sections.map(([h], i) => `<a href="#${slug(i)}">${esc(h)}</a>`).join('')}
+    </nav>
+    <p class="callout"><b>⑤ 섹션 바로가기</b> 팁이 길어도 위에 붙어 있는 탭으로 바로 이동합니다.</p>
+    <div class="quick" id="quick">
+      ${t.quick.map(([c, d]) => `<button class="quick-item" type="button" data-copy="${esc(c)}"><code>${esc(c)}</code><span>${esc(d)}</span></button>`).join('')}
+    </div>
+    <p class="callout"><b>⑥ 자주 쓰는 것 3개</b> 처음 보는 사람이 바로 따라 칠 명령을 맨 위에 둡니다. 누르면 복사됩니다. plugin-tips.js 에 quick 필드 하나만 추가하면 됩니다.</p>
+    ${t.sections.map(([h, items], i) => `
+      <section class="tips-section" id="${slug(i)}">
+        <h3 class="tips-h">${esc(h)}</h3>
+        <ul class="cmds">${items.map(([c, d]) => c
+          ? `<li class="cmd"><button class="copy" type="button" data-copy="${esc(c)}" title="눌러서 복사">${esc(c)}</button><p>${esc(d)}</p></li>`
+          : `<li class="cmd note"><p>${esc(d)}</p></li>`).join('')}</ul>
+        ${i === 0 ? '<p class="callout"><b>⑦ 명령 | 설명 두 칸</b> 명령을 왼쪽 칸에 세워 훑어보기 쉽게 했습니다. 명령 없는 안내는 줄표로 구분합니다.</p>' : ''}
+      </section>`).join('')}`;
+}
+
+document.addEventListener('click', async (e) => {
+  const f = e.target.closest('.filter');
+  if (f) {
+    filter = f.dataset.f;
+    document.querySelectorAll('.filter').forEach((b) => b.setAttribute('aria-pressed', String(b === f)));
+    renderPlugins();
+    return;
+  }
+  const copy = e.target.closest('[data-copy]');
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy.dataset.copy); } catch {}
+    copy.classList.add('done');
+    setTimeout(() => copy.classList.remove('done'), 1200);
+    return;
+  }
+  const nav = e.target.closest('.tips-nav a');
+  if (nav) {
+    document.querySelectorAll('.tips-nav a').forEach((a) => a.classList.toggle('on', a === nav));
+    return;
+  }
+  const row = e.target.closest('.plugin');
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (row) {
+    const id = row.dataset.id;
+    if (act === 'menu') openMenu = openMenu === id ? null : id;
+    else if (act === 'ask-rm') { confirming = id; openMenu = null; }
+    else if (act === 'cancel' || act === 'rm') confirming = null;
+    else if (act === 'up') { updating = id; }
+    else if (act === 'install') {}
+    else { current = id; openMenu = null; renderTips(); }
+    renderPlugins();
+    return;
+  }
+  if (openMenu) { openMenu = null; renderPlugins(); }
+});
+document.addEventListener('keydown', (e) => {
+  const row = e.target.closest?.('.plugin');
+  if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault(); current = row.dataset.id; renderPlugins(); renderTips();
+  }
+  if (e.key === 'Escape') { openMenu = null; confirming = null; renderPlugins(); }
+});
+$('#notes').addEventListener('change', (e) => document.body.classList.toggle('show-notes', e.target.checked));
+
+renderPlugins();
+renderTips();
+</script>
+</body>
+</html>
