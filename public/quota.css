@@ -211,4 +211,15 @@
 .quota-pin[aria-pressed="true"] .quota-pin-dot { opacity: 1; }
 .quota-page .quota-pin:not(:disabled):active { transform: translateY(-50%) scale(.96); }
 .quota-page .quota-pin:disabled { opacity: .35; cursor: default; }
-.quota-pins-count { margin-left: 10px; color: var(--quota-faint); font: 500 11.5px var(--sans); letter-spacing: 0; cursor: help; }
+.quota-pins-count { margin-left: 10px; color: var(--quota-faint); font: 500 11.5px var(--sans); letter-spacing: 0; cursor: help; white-space: nowrap; }
+/* 창이 좁으면 칩의 글자를 빼고 링만 남겨 계정 이름 자리를 넓힌다. 버튼의 뜻은 title 과 aria-label 로 알린다. */
+@media (max-width: 1100px) {
+  .quota-name-cell { padding-right: 50px !important; }
+  .quota-page .quota-pin { padding: 0 5px; }
+  .quota-pin span { display: none; }
+}
+@media (max-width: 900px) {
+  .quota-table-box th:first-child { width: 32%; }
+  .quota-table-box :is(th:nth-child(2),th:nth-child(3)) { width: 18.5%; }
+  .quota-table-box th:nth-child(4) { width: 16%; }
+}
