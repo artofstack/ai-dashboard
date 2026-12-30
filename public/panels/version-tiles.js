@@ -1,3 +1,5 @@
+import { t, tMessage } from '../i18n.js';
+
 // 새로고침으로 타일을 다시 그려도 진행 중인 업데이트와 결과가 남도록 모듈에 둔다.
 // 결과 문구는 업데이트가 부른 새로고침에서 한 번 보여 주고, 그다음 새로고침에서 지운다.
 const updates = new Map();
@@ -38,12 +40,19 @@ export function statusKind(item) {
 }
 
 const STATUS = {
-  missing: { className: 'status-problem', text: (item) => `! ${item.problem}` },
-  optional: { className: 'status-unknown', text: (item) => item.problem },
-  available: { className: 'status-update', text: (item) => `↑ ${item.latest}` },
-  current: { className: 'status-ok', text: () => '✓ 최신' },
-  skipped: { className: 'status-unknown', text: () => '확인 안 함' },
-  unknown: { className: 'status-unknown', text: () => '? 확인 실패' },
+  missing: { className: 'status-problem', text: (item) => `! ${t(item.problem)}` },
+  optional: { className: 'status-unknown', text: (item) => t(item.problem) },
+  available: { className: 'status-update', text: (item) => `↑ ${tMessage(item.latest)}` },
+  current: { className: 'status-ok', text: () => t('✓ 최신') },
+  skipped: { className: 'status-unknown', text: () => t('확인 안 함') },
+  unknown: { className: 'status-unknown', text: () => t('? 확인 실패') },
+};
+
+// 버튼 글자, 진행 중 글자, 결과 문구. 영어는 어순이 달라 조각을 이어 붙이지 않는다.
+const ACTIONS = {
+  update: { label: '업데이트', running: '업데이트 중…', done: '업데이트 완료' },
+  install: { label: '설치', running: '설치 중…', done: '설치 완료' },
+  remove: { label: '삭제', running: '삭제 중…', done: '삭제 완료' },
 };
 
 export const statusClass = (item) => STATUS[statusKind(item)].className;
@@ -57,10 +66,10 @@ export function statusView(item) {
 // 버튼은 최신인 행에는 없을 수 있어서(button === null) 결과 문구와 따로 칠한다.
 // 업데이트든 삭제든 진행 중이면 그 행의 버튼을 모두 막고, 누른 버튼에만 '… 중' 을 띄운다.
 function paintActions(buttons, message, state) {
-  for (const [action, { button, verb }] of Object.entries(buttons)) {
+  for (const [action, { button, label, running }] of Object.entries(buttons)) {
     if (!button) continue;
     button.disabled = state?.running ?? false;
-    button.textContent = state?.running && state.action === action ? `${verb} 중…` : verb;
+    button.textContent = state?.running && state.action === action ? running : label;
   }
   message.hidden = !state?.message;
   message.textContent = state?.message ?? '';
@@ -89,7 +98,7 @@ async function runAction(item, action, startMessage, paint, run) {
   paint(state);
   // 다른 작업이 도는 동안에는 그 작업이 끝나기를 기다린다.
   if (await window.dashboard.updatesBusy().catch(() => false)) {
-    state.message = '앞 작업이 끝나기를 기다리는 중';
+    state.message = t('앞 작업이 끝나기를 기다리는 중');
     paint(state);
   }
   const { result, changed } = await run();
@@ -101,17 +110,18 @@ async function runAction(item, action, startMessage, paint, run) {
   window.dispatchEvent(new CustomEvent('dashboard:refresh', { detail: { force: changed } }));
 }
 
-// options.verbs 로 버튼 글자를 바꾸고, options.confirmRemove(item) 이 Promise<boolean> 으로 삭제를 묻는다.
+// options.remove({ label, running })로 삭제 버튼 글자를 바꾸고, options.confirmRemove(item) 이 Promise<boolean> 으로 삭제를 묻는다.
 // 없으면 버튼 글자는 업데이트·설치·삭제이고, 삭제는 확인 창으로 묻는다.
 export function actionControls(item, kind, options = {}) {
   // 업데이트가 끝나 새로고침된 행은 이미 최신이라 버튼이 없지만, 결과 문구는 그 행에 떠야 한다.
   const state = stateForRender(item.id);
   const message = element('div', 'tile-update-message');
   // 설치돼 있지 않은데 버튼이 있는 경우(업무망 플러그인)는 새로 설치한다.
-  const verb = item.version ? '업데이트' : '설치';
+  const update = ACTIONS[item.version ? 'update' : 'install'];
+  const words = ({ label, running }) => ({ button: null, label: t(label), running: t(running) });
   const buttons = {
-    update: { button: null, verb: options.verbs?.update ?? verb },
-    remove: { button: null, verb: options.verbs?.remove ?? '삭제' },
+    update: words(update),
+    remove: options.remove ? { button: null, ...options.remove } : words(ACTIONS.remove),
   };
   if (item.updatable && (kind !== 'current' || (state?.running && state.action === 'update'))) {
     buttons.update.button = actionButton('tile-update');
@@ -123,15 +133,16 @@ export function actionControls(item, kind, options = {}) {
   paint(state);
 
   buttons.update.button?.addEventListener('click', () =>
-    runAction(item, 'update', '최신 버전 확인 중', paint, async () => {
+    runAction(item, 'update', t('최신 버전 확인 중'), paint, async () => {
       // 화면의 상태는 최대 10분 전 것이라, 누를 때 다시 확인해서 이미 최신이면 아무것도 하지 않는다.
       // 확인할 수 없는 항목(확인 실패, 확인 안 함)은 업데이트를 그대로 실행한다.
       const fresh = await currentItem(item.id);
       if (fresh?.update === 'current') {
-        return { result: { ok: true, message: `이미 최신 버전입니다 (${fresh.version})` }, changed: false };
+        const message = t('이미 최신 버전입니다 ({version})', { version: t(fresh.version) });
+        return { result: { ok: true, message }, changed: false };
       }
       const result = await window.dashboard.update(item.id);
-      result.message ??= `${verb} 완료`;
+      result.message ??= t(update.done);
       return { result, changed: true };
     }),
   );
@@ -140,11 +151,11 @@ export function actionControls(item, kind, options = {}) {
     const where = item.agent === 'codex' ? 'Codex' : 'Claude';
     const ok = options.confirmRemove
       ? await options.confirmRemove(item)
-      : window.confirm(`${item.name} 을(를) ${where} 에서 삭제할까요?\n필요하면 다시 설치할 수 있습니다.`);
+      : window.confirm(t('{name} 을(를) {where} 에서 삭제할까요?\n필요하면 다시 설치할 수 있습니다.', { name: t(item.name), where }));
     if (!ok) return;
-    runAction(item, 'remove', '삭제 중', paint, async () => {
+    runAction(item, 'remove', t('삭제 중'), paint, async () => {
       const result = await window.dashboard.remove(item.id);
-      result.message ??= '삭제 완료';
+      result.message ??= t(ACTIONS.remove.done);
       return { result, changed: true };
     });
   });
@@ -163,13 +174,13 @@ export function renderTile(item, selection, marks = [], labelNode = null) {
   const kind = statusKind(item);
   const status = STATUS[kind];
   const tile = element('div', 'tile');
-  tile.title = [item.source, item.note].filter(Boolean).join('\n');
+  tile.title = [item.source, item.note].filter(Boolean).map(tMessage).join('\n');
 
   const row = element('div', 'tile-row');
   const dot = element('span', `tile-dot ${status.className}`);
   dot.setAttribute('aria-hidden', 'true');
   const label = element('span', 'tile-label');
-  label.append(labelNode ?? element('span', 'tile-name', item.name));
+  label.append(labelNode ?? element('span', 'tile-name', t(item.name)));
   const statusText = status.text(item);
   const statusCell = element('span', `tile-status ${status.className}`, statusText);
   statusCell.title = statusText;
@@ -179,7 +190,7 @@ export function renderTile(item, selection, marks = [], labelNode = null) {
     statusCell.classList.add('tile-status-wide');
     row.append(statusCell);
   } else {
-    row.append(element('span', 'tile-version', item.version), statusCell);
+    row.append(element('span', 'tile-version', t(item.version)), statusCell);
   }
   tile.append(row);
 
@@ -197,7 +208,7 @@ export function renderTile(item, selection, marks = [], labelNode = null) {
     tile.classList.add('tile-selectable');
     tile.tabIndex = 0;
     tile.setAttribute('role', 'button');
-    label.append(element('span', 'tile-tips', '팁 ›'));
+    label.append(element('span', 'tile-tips', t('팁 ›')));
     // 업데이트 버튼의 클릭과 키 입력은 타일 선택으로 번지지 않게 한다.
     tile.addEventListener('click', (event) => {
       if (!event.target.closest('.tile-actions')) selection.onSelect(item);

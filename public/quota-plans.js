@@ -1,4 +1,5 @@
 // 수동으로 선택하는 계정 라벨. 기준일과 Anthropic 출처는 README의 '구독 플랜'에 기록한다.
+import { t } from './i18n.js';
 export const QUOTA_PLAN_GROUPS = [
   { label: '개인', options: [
     { id: 'free', label: 'Free' },
@@ -22,7 +23,7 @@ export function isQuotaPlan(id) {
 }
 
 export function quotaPlanLabel(id) {
-  return labels.get(id) ?? '';
+  return t(labels.get(id) ?? '');
 }
 
 // 5시간 한도 없이 주간 한도만 적용되는 플랜.

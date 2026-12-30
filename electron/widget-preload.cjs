@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+contextBridge.exposeInMainWorld('appLanguage', ipcRenderer.sendSync('language'));
+
 // 위젯은 잔여량 읽기와 전체 새로고침만 한다. 계정 변경 통로는 열지 않는다.
 contextBridge.exposeInMainWorld('quotaWidget', {
   state: () => ipcRenderer.invoke('quota:state'),

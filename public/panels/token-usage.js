@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { PRESETS, chartBuckets, localDate, resolveRange, summarize } from '../usage-range.js';
 
 const TOOL_NAMES = { claude: 'Claude', codex: 'Codex' };
@@ -30,14 +31,14 @@ function element(tag, className, text) {
   return el;
 }
 
-const withoutCacheText = (sum) => `캐시 읽기 제외 ${compact(sum.withoutCacheRead)}`;
+const withoutCacheText = (sum) => t('캐시 읽기 제외 {value}', { value: compact(sum.withoutCacheRead) });
 
 function buildTile(preset) {
   const button = element('button', 'usage-period');
   button.type = 'button';
   const value = element('span', 'usage-value');
   const sub = element('span', 'usage-sub');
-  button.append(element('span', 'usage-label', preset.label), value, sub);
+  button.append(element('span', 'usage-label', t(preset.label)), value, sub);
   button.addEventListener('click', () => {
     selection = { preset: preset.id };
     paint();
@@ -86,8 +87,8 @@ function buildView(body) {
   const tiles = PRESETS.map(buildTile);
   periods.append(...tiles.map((tile) => tile.button));
 
-  const from = buildDateInput('from', '시작일');
-  const to = buildDateInput('to', '종료일');
+  const from = buildDateInput('from', t('시작일'));
+  const to = buildDateInput('to', t('종료일'));
   const dates = element('span', 'usage-range-dates');
   dates.append(from, element('span', 'muted', '–'), to);
   const totalValue = element('b');
@@ -95,14 +96,14 @@ function buildView(body) {
   const total = element('span', 'usage-range-total');
   total.append(totalValue, totalSub);
   const range = element('div', 'usage-range');
-  range.append(element('span', 'usage-label', '직접 지정'), dates, total);
+  range.append(element('span', 'usage-label', t('직접 지정')), dates, total);
 
   const chart = element('div', 'usage-chart');
 
   const caption = element('caption');
   const head = element('tr');
-  head.append(element('th', '', '도구'));
-  COLUMNS.forEach(([, label]) => head.append(element('th', '', label)));
+  head.append(element('th', '', t('도구')));
+  COLUMNS.forEach(([, label]) => head.append(element('th', '', t(label))));
   const thead = element('thead');
   thead.append(head);
   const tbody = element('tbody');
@@ -119,7 +120,7 @@ function tooltipLines(bucket) {
     bucket.from === bucket.to ? bucket.from : `${bucket.from} – ${bucket.to}`,
     `Claude ${exact.format(bucket.claude)}`,
     `Codex ${exact.format(bucket.codex)}`,
-    `합계 ${exact.format(bucket.claude + bucket.codex)}`,
+    t('합계 {value}', { value: exact.format(bucket.claude + bucket.codex) }),
   ];
 }
 
@@ -127,7 +128,7 @@ function paintChart(chart, days) {
   const buckets = chartBuckets(days);
   const max = Math.max(...buckets.map((d) => d.claude + d.codex), 1);
   const plot = element('div', 'usage-plot');
-  const axisMax = element('span', 'usage-axis-max', buckets.length < days.length ? '주 최대' : '일 최대');
+  const axisMax = element('span', 'usage-axis-max', t(buckets.length < days.length ? '주 최대' : '일 최대'));
   axisMax.append(element('b', '', compact(max)));
   plot.append(axisMax);
   const tooltip = element('div', 'usage-tooltip');
@@ -213,11 +214,13 @@ function paint() {
   view.totalValue.textContent = compact(sum.total);
   view.totalSub.textContent = withoutCacheText(sum);
   paintChart(view.chart, sum.days);
-  view.caption.textContent = `${range.label} 상세`;
+  view.caption.textContent = t('{range} 상세', { range: t(range.label) });
   view.tbody.replaceChildren(...sum.breakdown.map(tableRow));
-  const since = earliest ? earliest.replaceAll('-', '.') : '없음';
-  view.note.textContent =
-    `이 PC의 Claude Code·Codex 세션 로그 기준, 가장 오래된 기록 ${since}. 세션 로그를 지운 날은 실제 사용량보다 적게 보일 수 있습니다.`;
+  const since = earliest ? earliest.replaceAll('-', '.') : t('없음');
+  view.note.textContent = t(
+    '이 PC의 Claude Code·Codex 세션 로그 기준, 가장 오래된 기록 {since}. 세션 로그를 지운 날은 실제 사용량보다 적게 보일 수 있습니다.',
+    { since },
+  );
 }
 
 export function render(body, data) {

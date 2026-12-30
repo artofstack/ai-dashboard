@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { PLUGIN_TIPS } from './plugin-tips.js';
 
 const COPIED_MS = 1200;
@@ -22,8 +23,8 @@ function commandChip(command) {
   const row = element('div', 'tips-command-row');
   const chip = element('button', 'tips-command', command);
   chip.type = 'button';
-  chip.title = '눌러서 복사';
-  const done = element('span', 'tips-copied', '복사됨');
+  chip.title = t('눌러서 복사');
+  const done = element('span', 'tips-copied', t('복사됨'));
   done.hidden = true;
   let timer;
   chip.addEventListener('click', async () => {
@@ -45,12 +46,12 @@ function commandChip(command) {
 function renderSection({ heading, items }, index) {
   const wrap = element('section', 'tips-section');
   wrap.id = `tips-section-${index}`;
-  wrap.append(element('h3', 'tips-heading', heading));
+  wrap.append(element('h3', 'tips-heading', t(heading)));
   const list = element('ul', 'tips-list');
   for (const item of items) {
     const li = element('li', item.command ? 'tips-item' : 'tips-item tips-note');
     if (item.command) li.append(commandChip(item.command));
-    li.append(element('p', 'tips-text', item.text));
+    li.append(element('p', 'tips-text', t(item.text)));
     list.append(li);
   }
   wrap.append(list);
@@ -64,8 +65,8 @@ function renderQuick(quick) {
   for (const { command, text } of quick) {
     const card = element('button', 'tips-quick-item');
     card.type = 'button';
-    card.title = '눌러서 복사';
-    card.append(element('code', 'tips-quick-command', command), element('span', 'tips-quick-text', text));
+    card.title = t('눌러서 복사');
+    card.append(element('code', 'tips-quick-command', command), element('span', 'tips-quick-text', t(text)));
     let timer;
     card.addEventListener('click', async () => {
       try {
@@ -85,7 +86,7 @@ function renderQuick(quick) {
 // 스크롤해도 위에 붙어 있는 섹션 바로가기. 지금 보고 있는 섹션을 표시한다.
 function renderNav(targets) {
   const nav = element('nav', 'tips-nav');
-  nav.setAttribute('aria-label', '팁 섹션');
+  nav.setAttribute('aria-label', t('팁 섹션'));
   // 끝쪽 섹션은 맨 위까지 올라오지 못하므로, 끝까지 스크롤된 동안에는 누른 섹션을 표시한다.
   let clicked = null;
   const links = targets.map(({ id, label }) => {
@@ -126,20 +127,20 @@ let unmarkScroll = () => {};
 function paint(name, tips) {
   const head = element('div', 'tips-head');
   const title = element('div', 'tips-title-wrap');
-  title.append(element('div', 'tips-kicker', '사용 팁'), element('h2', 'tips-title', name));
-  const close = element('button', 'tips-close', '닫기 Esc');
+  title.append(element('div', 'tips-kicker', t('사용 팁')), element('h2', 'tips-title', name));
+  const close = element('button', 'tips-close', t('닫기 Esc'));
   close.type = 'button';
   close.addEventListener('click', closeTips);
   head.append(title, close);
 
   const targets = [
-    ...(tips.quick?.length ? [{ id: 'tips-quick', label: '자주 쓰는 것' }] : []),
-    ...tips.sections.map(({ heading }, index) => ({ id: `tips-section-${index}`, label: heading })),
+    ...(tips.quick?.length ? [{ id: 'tips-quick', label: t('자주 쓰는 것') }] : []),
+    ...tips.sections.map(({ heading }, index) => ({ id: `tips-section-${index}`, label: t(heading) })),
   ];
   const { nav, mark, release } = renderNav(targets);
   section.replaceChildren(
     head,
-    element('p', 'tips-summary', tips.summary),
+    element('p', 'tips-summary', t(tips.summary)),
     nav,
     ...(tips.quick?.length ? [renderQuick(tips.quick)] : []),
     ...tips.sections.map(renderSection),
@@ -170,7 +171,8 @@ export function hasTips(id) {
 
 // 플러그인 목록에 이름 아래 한 줄로 보이는 설명.
 export function tagline(id) {
-  return hasTips(id) ? (PLUGIN_TIPS[id].tagline ?? null) : null;
+  const line = hasTips(id) ? PLUGIN_TIPS[id].tagline : null;
+  return line ? t(line) : null;
 }
 
 export function isOpen(id) {

@@ -1,6 +1,8 @@
 // 버전이 오른 CLI·데스크톱 앱의 변경사항을 가운데 영역 맨 위에 카드로 보인다.
 // 확인을 누를 때까지 남고, 앱을 다시 켜도 남는다(기록은 main 의 whats-new.js).
 
+import { t } from './i18n.js';
+
 let section = null;
 let shownKey = '';
 
@@ -72,7 +74,7 @@ export async function fillNotes(body, entry) {
   try {
     result = await window.dashboard.releaseNotes(entry.id, entry.from, entry.to);
   } catch (err) {
-    result = { sections: [], note: `변경사항을 불러오지 못했습니다 (${err.message})` };
+    result = { sections: [], note: t('변경사항을 불러오지 못했습니다 ({error})', { error: err.message }) };
   }
   body.replaceChildren();
   if (result.note) body.append(element('p', 'wn-note', result.note));
@@ -87,14 +89,14 @@ function entryElement(entry) {
   const article = element('article', 'wn-entry');
   const head = element('div', 'wn-entry-head');
   const label = element('div', 'wn-entry-label');
-  label.append(element('span', 'wn-name', entry.name), element('span', 'wn-versions', `${entry.from} → ${entry.to}`));
-  const link = element('button', 'wn-link', '전체 보기');
+  label.append(element('span', 'wn-name', t(entry.name)), element('span', 'wn-versions', `${entry.from} → ${entry.to}`));
+  const link = element('button', 'wn-link', t('전체 보기'));
   link.type = 'button';
-  link.title = '브라우저에서 전체 변경사항 열기';
+  link.title = t('브라우저에서 전체 변경사항 열기');
   link.addEventListener('click', () => window.dashboard.openReleaseNotes(entry.id));
   head.append(label, link);
   const body = element('div', 'wn-body');
-  body.append(element('p', 'wn-note', LOADING_NOTES));
+  body.append(element('p', 'wn-note', t(LOADING_NOTES)));
   article.append(head, body);
   fillNotes(body, entry);
   return article;
@@ -116,7 +118,7 @@ export function renderWhatsNew(entries = []) {
 
   section = element('section', 'panel whats-new');
   const head = element('div', 'tips-head');
-  const done = element('button', 'tips-close', '확인');
+  const done = element('button', 'tips-close', t('확인'));
   done.type = 'button';
   done.addEventListener('click', async () => {
     done.disabled = true;
@@ -127,7 +129,7 @@ export function renderWhatsNew(entries = []) {
       done.disabled = false;
     }
   });
-  head.append(element('h2', 'tips-title', '업데이트됨 · 변경사항'), done);
+  head.append(element('h2', 'tips-title', t('업데이트됨 · 변경사항')), done);
   section.append(head, ...entries.map(entryElement));
   slot().prepend(section);
 }

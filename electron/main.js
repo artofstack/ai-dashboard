@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config } from '../lib/config.js';
 import { errorText, log } from '../lib/log.js';
 import { confirmQuotaNetwork, sources } from '../lib/network.js';
+import { createSettings, resolveLanguage } from '../lib/settings.js';
+import { language, setLanguage, t } from '../public/i18n.js';
 import { queryQuota, signIn } from '../lib/quota-cli.js';
 import { createSignIn, loginConnection, profileConnection } from '../lib/quota-connections.js';
 import { createAutoRefresh } from '../lib/quota-autorefresh.js';
@@ -12,7 +14,7 @@ import { createQuotaStore } from '../lib/quota-store.js';
 import { createQuotaWidget } from './quota-widget.js';
 import { openReleaseNotes, releaseList, releaseNotes } from '../lib/release-notes.js';
 import { createErrorReport } from '../lib/report.js';
-import { getSnapshot, savedSnapshot } from '../lib/snapshot.js';
+import { expireSnapshot, getSnapshot, savedSnapshot } from '../lib/snapshot.js';
 import { runRemove, runUpdate, updatesBusy } from '../lib/updates.js';
 import { dismissWhatsNew, updateHistory } from '../lib/whats-new.js';
 
@@ -28,8 +30,9 @@ const INSTALLER_CMD = SOURCE_ROOT ? resolve(SOURCE_ROOT, '설치파일 만들기
 const ORIGIN = 'app://dashboard';
 const HIDDEN_ARG = '--hidden';
 // 설치본과 개발 실행을 화면에서 구분하려고 창 제목, 트레이, 상단 바에 같은 문구를 쓴다.
-const VERSION_LABEL = `v${app.getVersion()}${app.isPackaged ? '' : ' · 개발'}`;
-const APP_TITLE = `AI Dashboard ${VERSION_LABEL}`;
+// 언어는 whenReady 에서 정해지므로 부를 때마다 만든다.
+const versionLabel = () => `v${app.getVersion()}${app.isPackaged ? '' : ` · ${t('개발')}`}`;
+const appTitle = () => `AI Dashboard ${versionLabel()}`;
 
 // 화면 파일은 app:// 로만 내보낸다. ES 모듈 import 가 file:// 보다 안정적이다.
 protocol.registerSchemesAsPrivileged([
@@ -48,6 +51,7 @@ app.setAppUserModelId(config.appId);
 let win = null;
 let widget = null;
 let tray = null;
+let settings = null;
 let quitting = false;
 let trayHintShown = false;
 
@@ -59,6 +63,11 @@ const loginItem = {
   path: process.execPath,
   args: app.isPackaged ? [HIDDEN_ARG] : [app.getAppPath(), HIDDEN_ARG],
 };
+
+// openAtLogin 은 args 까지 비교하는데, Electron 이 등록값을 다시 읽을 때 --hidden 같은 스위치를
+// args 에서 빼 버려서 늘 false 가 된다. 이 exe 가 로그인 때 실행되는지만 보는 값을 쓴다.
+const launchesAtLogin = () => app.getLoginItemSettings(loginItem).executableWillLaunchAtLogin;
+const setLaunchAtLogin = (on) => app.setLoginItemSettings({ ...loginItem, openAtLogin: on });
 
 function showWindow() {
   if (win.isMinimized()) win.restore();
@@ -72,7 +81,7 @@ function createWindow() {
     height: 820,
     minWidth: 720,
     minHeight: 520,
-    title: APP_TITLE,
+    title: appTitle(),
     icon: ICON,
     show: !process.argv.includes(HIDDEN_ARG),
     backgroundColor: '#0a0908',
@@ -94,7 +103,7 @@ function createWindow() {
     win.hide();
     if (!trayHintShown) {
       trayHintShown = true;
-      tray.displayBalloon({ iconType: 'info', title: 'AI Dashboard', content: '트레이에서 계속 실행 중입니다.' });
+      tray.displayBalloon({ iconType: 'info', title: 'AI Dashboard', content: t('트레이에서 계속 실행 중입니다.') });
     }
   });
   // 위젯만 떠 있을 때는 위젯도 작업표시줄에서 뺀다.
@@ -105,30 +114,28 @@ function createWindow() {
 
 function trayMenu() {
   return Menu.buildFromTemplate([
-    { label: '대시보드 열기', click: showWindow },
+    { label: t('대시보드 열기'), click: showWindow },
     {
-      label: '구독 잔여량 미니 위젯',
+      label: t('구독 잔여량 미니 위젯'),
       type: 'checkbox',
       checked: widget.isOpen(),
       click: (item) => (item.checked ? widget.open() : widget.close()),
     },
     { type: 'separator' },
     {
-      label: 'Windows 시작 시 실행',
+      label: t('Windows 시작 시 실행'),
       type: 'checkbox',
-      // openAtLogin 은 args 까지 비교하는데, Electron 이 등록값을 다시 읽을 때 --hidden 같은 스위치를
-      // args 에서 빼 버려서 늘 false 가 된다. 이 exe 가 로그인 때 실행되는지만 보는 값을 쓴다.
-      checked: app.getLoginItemSettings(loginItem).executableWillLaunchAtLogin,
-      click: (item) => app.setLoginItemSettings({ ...loginItem, openAtLogin: item.checked }),
+      checked: launchesAtLogin(),
+      click: (item) => setLaunchAtLogin(item.checked),
     },
     { type: 'separator' },
-    { label: '종료', click: () => app.quit() },
+    { label: t('종료'), click: () => app.quit() },
   ]);
 }
 
 function createTray() {
   tray = new Tray(ICON);
-  tray.setToolTip(APP_TITLE);
+  tray.setToolTip(appTitle());
   tray.on('click', showWindow);
   // 레지스트리를 밖에서 바꿨을 수도 있어서 메뉴를 열 때마다 다시 읽는다.
   tray.on('right-click', () => tray.popUpContextMenu(trayMenu()));
@@ -184,7 +191,7 @@ async function registerQuota() {
     refresh: (scope, id) => store.refresh(scope, id),
     pickProfile: async () => {
       const result = await dialog.showOpenDialog(win, {
-        title: '이 계정으로 로그인한 Claude Code 프로필 폴더 선택',
+        title: t('이 계정으로 로그인한 Claude Code 프로필 폴더 선택'),
         properties: ['openDirectory'],
       });
       return result.canceled ? null : result.filePaths[0];
@@ -195,7 +202,7 @@ async function registerQuota() {
       // 위젯은 읽기, 전체 새로고침, 자동 새로고침 설정만 한다. 연결 변경은 대시보드 화면에서만 받는다.
       const widgetAllowed = ['state', 'autoGet', 'autoSet'].includes(name) || (name === 'refresh' && args[0] === 'all');
       if (!fromPage(event, win?.webContents, '/index.html') && !(widgetAllowed && fromPage(event, widget.contents(), '/widget.html'))) {
-        throw new Error('대시보드 화면에서 다시 시도하세요.');
+        throw new Error(t('대시보드 화면에서 다시 시도하세요.'));
       }
       return run(...args);
     });
@@ -220,7 +227,7 @@ function registerWidget() {
     },
   });
   ipcMain.handle('quota:toggleWidget', (event) => {
-    if (!fromPage(event, win?.webContents, '/index.html')) throw new Error('대시보드 화면에서 다시 시도하세요.');
+    if (!fromPage(event, win?.webContents, '/index.html')) throw new Error(t('대시보드 화면에서 다시 시도하세요.'));
     return widget.toggle();
   });
   ipcMain.handle('quota:widgetOpen', () => widget.isOpen());
@@ -231,13 +238,54 @@ function registerWidget() {
   ipcMain.on('widget:minimize', fromWidget(() => widget.minimize()));
   ipcMain.on('widget:close', fromWidget(() => widget.close()));
   ipcMain.handle('widget:top', (event, on) => {
-    if (!fromPage(event, widget.contents(), '/widget.html')) throw new Error('위젯 화면에서 다시 시도하세요.');
+    if (!fromPage(event, widget.contents(), '/widget.html')) throw new Error(t('위젯 화면에서 다시 시도하세요.'));
     return typeof on === 'boolean' ? widget.setTop(on) : widget.isTop();
   });
   ipcMain.on('widget:open-dashboard', fromWidget((id) => {
     showWindow();
     if (typeof id === 'string' && /^[a-f\d-]{36}$/i.test(id)) win.webContents.send('quota:focus', id);
   }));
+}
+
+const systemLanguage = () => app.getPreferredSystemLanguages()[0];
+
+// 화면은 다시 불러와야 새 언어로 그려진다. 돌려주는 값은 다시 불러오는지 여부다.
+function changeLanguage(choice) {
+  // 다시 불러오면 진행 중인 설치의 화면 표시가 사라진다.
+  if (updatesBusy()) throw new Error(t('업데이트가 끝난 뒤 언어를 바꾸세요.'));
+  settings.setLanguage(choice);
+  const next = resolveLanguage(choice, systemLanguage());
+  if (next === language()) return false;
+  setLanguage(next);
+  expireSnapshot();
+  win.setTitle(appTitle());
+  tray.setToolTip(appTitle());
+  win.webContents.reload();
+  widget.reload();
+  return true;
+}
+
+function registerSettings() {
+  settings = createSettings(resolve(app.getPath('userData'), 'settings.json'));
+  setLanguage(resolveLanguage(settings.view().language, systemLanguage()));
+  // preload 가 화면 스크립트보다 먼저 언어를 알아야 해서 동기로 답한다.
+  ipcMain.on('language', (event) => {
+    event.returnValue = language();
+  });
+  const actions = {
+    get: () => ({ language: settings.view().language, launchAtLogin: launchesAtLogin() }),
+    'set-language': (choice) => changeLanguage(choice),
+    'set-launch-at-login': (on) => {
+      setLaunchAtLogin(on === true);
+      return launchesAtLogin();
+    },
+  };
+  for (const [name, run] of Object.entries(actions)) {
+    ipcMain.handle('settings:' + name, (event, ...args) => {
+      if (!fromPage(event, win?.webContents, '/index.html')) throw new Error(t('대시보드 화면에서 다시 시도하세요.'));
+      return run(...args);
+    });
+  }
 }
 
 app.on('second-instance', () => win && showWindow());
@@ -252,6 +300,8 @@ app.whenReady().then(async () => {
     if (!target.startsWith(PUBLIC_DIR + sep)) return new Response('Forbidden', { status: 403 });
     return net.fetch(pathToFileURL(target).href);
   });
+  // 창, 트레이, 위젯 문구가 언어를 따르므로 그것들보다 먼저 정한다.
+  registerSettings();
   ipcMain.handle('snapshot', (_event, force) => getSnapshot(Boolean(force)));
   ipcMain.handle('saved-snapshot', () => savedSnapshot());
   registerWidget();
@@ -268,7 +318,7 @@ app.whenReady().then(async () => {
       if (!event.sender.isDestroyed()) event.sender.send('update-progress', String(id), text);
     }),
   );
-  ipcMain.handle('app-version', () => VERSION_LABEL);
+  ipcMain.handle('app-version', () => versionLabel());
   ipcMain.handle('updates-busy', () => updatesBusy());
   ipcMain.handle('release-notes', (_event, id, from, to) => releaseNotes(String(id), String(from), String(to)));
   ipcMain.handle('release-list', (_event, id) => releaseList(String(id)));

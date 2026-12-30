@@ -4,7 +4,7 @@ Claude·Codex CLI, 데스크톱 앱, 플러그인(pstack, taste-skill, stageshow
 
 ## 내려받기
 
-[Releases](https://github.com/artofstack/ai-dashboard/releases) 에서 `AI-Dashboard-Setup-<버전>.exe` 를 받아 실행합니다. Windows 64비트용이고 관리자 권한은 필요 없습니다. 화면은 한국어만 지원합니다(Korean UI only).
+[Releases](https://github.com/artofstack/ai-dashboard/releases) 에서 `AI-Dashboard-Setup-<버전>.exe` 를 받아 실행합니다. Windows 64비트용이고 관리자 권한은 필요 없습니다. 화면은 한국어와 영어를 지원하고 상단의 **환경설정**에서 바꿉니다(Korean and English UI). 처음에는 Windows 언어를 따라서 한국어 Windows 에서는 한국어로, 그 밖에는 영어로 보입니다.
 
 코드 서명이 없어서 처음 실행할 때 "Windows의 PC 보호" 창이 뜰 수 있습니다. Releases 에 적힌 SHA-256 값이 받은 파일과 같은지 확인한 다음 **추가 정보 → 실행**을 누르세요.
 

@@ -1,7 +1,8 @@
+import { localize, t } from './i18n.js';
 import { autoHoursText } from './quota-auto.js';
 import { PIN_LIMIT, onPinsChanged, readPins, writePins } from './quota-pins.js';
 import { QUOTA_PLAN_GROUPS, quotaPlanLabel } from './quota-plans.js';
-import { PERIODS, STATES, confirmedAt, kst, nextChangeIn, readWindow, stateOf, viewState } from './quota-read.js';
+import { PERIODS, STATES, confirmedAt, kst, messageText, nextChangeIn, readWindow, stateOf, viewState } from './quota-read.js';
 
 function node(tag, cls, value) {
   const item = document.createElement(tag);
@@ -31,7 +32,7 @@ function tableRow(account, selected, now, pins) {
   const picker = node('button', 'quota-account');
   picker.type = 'button';
   picker.dataset.pick = account.id;
-  picker.setAttribute('aria-label', account.alias + ' 상세 보기');
+  picker.setAttribute('aria-label', t('{alias} 상세 보기', { alias: account.alias }));
   picker.setAttribute('aria-pressed', String(selected));
   const mark = node('span', 'quota-mark', Array.from(account.alias)[0]);
   mark.setAttribute('aria-hidden', 'true');
@@ -48,52 +49,60 @@ function tableRow(account, selected, now, pins) {
   pin.dataset.pin = account.id;
   pin.setAttribute('aria-pressed', String(pinned));
   pin.disabled = !pinned && pins.length >= PIN_LIMIT;
-  pin.title = pinned ? '위젯 대표 계정에서 빼기' : pin.disabled ? '위젯 대표 계정은 ' + PIN_LIMIT + '개까지 고를 수 있습니다' : '위젯을 접었을 때 이 계정을 보여 주기';
-  pin.setAttribute('aria-label', account.alias + ' ' + (pinned ? '위젯 대표 계정에서 빼기' : '위젯 대표 계정으로 지정'));
+  pin.title = pinned ? t('위젯 대표 계정에서 빼기')
+    : pin.disabled ? t('위젯 대표 계정은 {n}개까지 고를 수 있습니다', { n: PIN_LIMIT })
+    : t('위젯을 접었을 때 이 계정을 보여 주기');
+  pin.setAttribute('aria-label', t(pinned ? '{alias} 위젯 대표 계정에서 빼기' : '{alias} 위젯 대표 계정으로 지정', { alias: account.alias }));
   pin.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.2"/><circle class="quota-pin-dot" cx="8" cy="8" r="2"/></svg><span aria-hidden="true">위젯 대표</span>';
+  localize(pin);
   identity.append(pin);
   tr.append(identity);
   const low = [];
   for (const [key, label] of Object.entries(PERIODS)) {
     const read = readWindow(account, key, now);
     const cell = node('td', 'quota-field quota-tone-' + read.tone);
-    cell.dataset.label = label;
+    cell.dataset.label = t(label);
     const amount = node('div', 'quota-cell-value');
     if (read.amount === undefined) amount.append(node('span', '', read.text));
     else {
-      amount.append(node('strong', 'quota-percent', (read.isPrevious ? '이전 ' : '') + read.text + '%'), meter(read.amount));
-      if (read.tone === 'warning') low.push(key === 'five' ? '5시간' : '주간');
+      const percent = read.isPrevious ? t('이전 {value}%', { value: read.text }) : read.text + '%';
+      amount.append(node('strong', 'quota-percent', percent), meter(read.amount));
+      if (read.tone === 'warning') low.push(key);
     }
     cell.append(amount, node('small', 'quota-sub', read.note));
     tr.append(cell);
   }
   const stateCell = node('td', 'quota-status-cell');
   stateCell.append(statusBadge(account));
-  if (account.message) stateCell.title = account.message;
-  if (low.length) stateCell.append(node('small', 'quota-sub quota-tone-warning', low.join('·') + ' 잔여 적음'));
+  if (account.message) stateCell.title = messageText(account.message);
+  if (low.length) {
+    const text = low.length > 1 ? '5시간·주간 잔여 적음' : low[0] === 'five' ? '5시간 잔여 적음' : '주간 잔여 적음';
+    stateCell.append(node('small', 'quota-sub quota-tone-warning', t(text)));
+  }
   const when = node('td', 'quota-time-cell');
   when.append(node('time', '', kst(confirmedAt(account), now, true)));
-  if (['auth','error'].includes(account.state) && confirmedAt(account) !== null) when.append(node('small', 'quota-sub', '이전 확인'));
+  if (['auth','error'].includes(account.state) && confirmedAt(account) !== null) when.append(node('small', 'quota-sub', t('이전 확인')));
   tr.append(stateCell, when);
   return tr;
 }
 
 function spotlight(account, now) {
   const identity = node('div', 'quota-identity');
-  identity.append(node('span', 'quota-kicker', '선택한 계정'), node('h2', '', account.alias));
+  identity.append(node('span', 'quota-kicker', t('선택한 계정')), node('h2', '', account.alias));
   const info = node('div', 'quota-identity-meta');
   info.append(statusBadge(account));
   const plan = quotaPlanLabel(account.plan);
   if (plan) info.append(node('span', '', plan));
   identity.append(info);
-  if (account.message) identity.append(node('p', 'quota-reason', account.message));
+  if (account.message) identity.append(node('p', 'quota-reason', messageText(account.message)));
   const result = [identity];
   for (const [key,label] of Object.entries(PERIODS)) {
     const read = readWindow(account, key, now);
     const metric = node('div', 'quota-metric quota-tone-' + read.tone);
     const value = node('div', 'quota-big-value' + (read.amount === undefined ? ' quota-word' : ''), read.text);
     if (read.amount !== undefined) value.append(node('small', '', '%'));
-    metric.append(node('span', 'quota-kicker', label + (read.isPrevious ? ' · 이전 값' : '')), value, meter(read.amount, true),
+    const kicker = read.isPrevious ? t('{label} · 이전 값', { label: t(label) }) : t(label);
+    metric.append(node('span', 'quota-kicker', kicker), value, meter(read.amount, true),
       node('span', 'quota-metric-note', read.isPrevious ? read.resetText + ' · ' + read.note : read.note));
     result.push(metric);
   }
@@ -127,20 +136,21 @@ const layout = '<div class="quota-wrap">' +
   '</form></dialog>';
 
 function failureText(error) {
-  return (error instanceof Error ? error.message : '작업을 완료하지 못했습니다. 다시 시도하세요.')
+  return (error instanceof Error ? error.message : t('작업을 완료하지 못했습니다. 다시 시도하세요.'))
     .replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '');
 }
 
 export function mountQuota(root, api) {
   root.classList.add('quota-page');
   root.innerHTML = layout;
+  localize(root);
   const byId = name => root.querySelector('#quota-' + name);
   const dialog = byId('dialog');
   const planSelect = byId('plan');
   for (const { label, options } of QUOTA_PLAN_GROUPS) {
     const group = document.createElement('optgroup');
-    group.label = label;
-    for (const option of options) group.append(new Option(option.label, option.id));
+    group.label = t(label);
+    for (const option of options) group.append(new Option(t(option.label), option.id));
     planSelect.append(group);
   }
   let snapshot = null;
@@ -169,7 +179,7 @@ export function mountQuota(root, api) {
     const focused = document.activeElement?.dataset.pick;
     // 해제한 계정의 핀은 개수에 세지 않는다.
     const livePins = pins.filter(id => entries.some(account => account.id === id));
-    byId('pins').textContent = entries.length ? '위젯 대표 ' + livePins.length + '/' + PIN_LIMIT : '';
+    byId('pins').textContent = entries.length ? t('위젯 대표 {n}/{limit}', { n: livePins.length, limit: PIN_LIMIT }) : '';
     byId('rows').replaceChildren(...entries.map(account => tableRow(account, account.id === selectedId, now, livePins)));
     if (focused) [...byId('rows').querySelectorAll('[data-pick]')].find(b => b.dataset.pick === focused)?.focus({ preventScroll: true });
     byId('count').textContent = snapshot ? String(entries.length) : '';
@@ -179,7 +189,7 @@ export function mountQuota(root, api) {
     if (selected) {
       byId('spotlight').replaceChildren(...spotlight(selected, now));
       const at = confirmedAt(selected);
-      byId('focus-time').textContent = at === null ? '아직 확인한 값이 없습니다.' : '마지막 확인 ' + kst(at, now, true) + ' KST';
+      byId('focus-time').textContent = at === null ? t('아직 확인한 값이 없습니다.') : t('마지막 확인 {time} KST', { time: kst(at, now, true) });
     }
     byId('last-all').textContent = kst(snapshot?.lastAllAt, now, true);
     byId('refresh-all').disabled = !online || busy || entries.length === 0;
@@ -189,17 +199,17 @@ export function mountQuota(root, api) {
     byId('refresh-all').setAttribute('aria-busy', String(Boolean(snapshot?.batch)));
     const networkNotice = byId('warning');
     networkNotice.hidden = !snapshot || online;
-    networkNotice.querySelector('span').textContent = snapshot?.network === 'nexus' ? '업무망에서는 저장된 값만 표시합니다. 조회는 인터넷망에서 사용할 수 있습니다.' : '인터넷망을 확인한 뒤 조회할 수 있습니다.';
+    networkNotice.querySelector('span').textContent = t(snapshot?.network === 'nexus' ? '업무망에서는 저장된 값만 표시합니다. 조회는 인터넷망에서 사용할 수 있습니다.' : '인터넷망을 확인한 뒤 조회할 수 있습니다.');
     byId('recheck').disabled = busy;
     const batch = snapshot?.batch;
-    if (batch) byId('summary').textContent = '조회 중 · ' + batch.done + '/' + batch.total + '개 처리';
+    if (batch) byId('summary').textContent = t('조회 중 · {done}/{total}개 처리', { done: batch.done, total: batch.total });
     else if (snapshot) {
       const counts = new Map();
       for (const account of entries) {
         const label = (STATES[viewState(account)] || STATES.error)[0];
         counts.set(label, (counts.get(label) || 0) + 1);
       }
-      byId('summary').textContent = [...counts].map(([label, n]) => label + ' ' + n).join(' · ');
+      byId('summary').textContent = [...counts].map(([label, n]) => t(label) + ' ' + n).join(' · ');
     }
     // 만료 직후에도 지난 창의 잔여율이 보이지 않도록 로컬 시계만 사용한다.
     const wait = nextChangeIn(entries, now);
@@ -208,7 +218,7 @@ export function mountQuota(root, api) {
 
   function accept(value) {
     if (!value || (snapshot && value.revision < snapshot.revision)) return;
-    if (!snapshot) byId('kind').append(...value.connections.map(({ kind, label }) => new Option(label, kind)));
+    if (!snapshot) byId('kind').append(...value.connections.map(({ kind, label }) => new Option(t(label), kind)));
     snapshot = value;
     render();
   }
@@ -244,16 +254,16 @@ export function mountQuota(root, api) {
     byId('value-field').hidden = !input;
     byId('relogin').hidden = !(form.login && current);
     if (input) {
-      byId('value-label').textContent = input.label;
+      byId('value-label').textContent = t(input.label);
       byId('value').type = input.secret ? 'password' : 'text';
-      byId('value').placeholder = (current && input.keepPlaceholder) || input.placeholder;
+      byId('value').placeholder = t((current && input.keepPlaceholder) || input.placeholder);
       byId('value').readOnly = Boolean(input.picker);
       byId('picker').hidden = !input.picker;
     }
     byId('value').value = current && input && !input.secret ? current.ref : '';
-    byId('help').textContent = (current && form.keepHelp) || form.help;
-    byId('setup-text').textContent = form.setup;
-    byId('dialog-save').textContent = mode === 'edit' && (current || !form.login) ? '변경 저장' : form.login ? '로그인하고 연결' : '계정 연결';
+    byId('help').textContent = t((current && form.keepHelp) || form.help);
+    byId('setup-text').textContent = t(form.setup);
+    byId('dialog-save').textContent = t(mode === 'edit' && (current || !form.login) ? '변경 저장' : form.login ? '로그인하고 연결' : '계정 연결');
     setError(null, byId('form-error'));
   }
 
@@ -264,15 +274,17 @@ export function mountQuota(root, api) {
     mode = nextMode;
     editingId = nextMode === 'add' ? null : selectedId;
     const remove = mode === 'remove';
-    byId('dialog-title').textContent = {add:'계정 연결',edit:'연결 수정',remove:'연결 해제'}[mode];
+    byId('dialog-title').textContent = t({add:'계정 연결',edit:'연결 수정',remove:'연결 해제'}[mode]);
     byId('form-fields').hidden = remove;
     byId('remove-copy').hidden = !remove;
-    byId('remove-copy').textContent = remove ? '이 PC의 목록에서 ‘' + account.alias + '’ 계정을 해제합니다. ' + (formOf(account.kind)?.onRemove ?? '저장해 둔 연결 정보도 함께 지웁니다.') : '';
+    byId('remove-copy').textContent = remove
+      ? t('이 PC의 목록에서 ‘{alias}’ 계정을 해제합니다.', { alias: account.alias }) + ' ' + t(formOf(account.kind)?.onRemove ?? '저장해 둔 연결 정보도 함께 지웁니다.')
+      : '';
     byId('alias').value = mode === 'edit' ? account.alias : '';
     planSelect.value = mode === 'edit' && quotaPlanLabel(account.plan) ? account.plan : '';
     // 이 PC에서 쓸 수 없는 방식으로 연결된 계정은 첫 번째 방식으로 다시 연결하게 한다.
     byId('kind').value = mode === 'edit' && formOf(account.kind) ? account.kind : snapshot.connections[0].kind;
-    if (remove) byId('dialog-save').textContent = '연결 해제';
+    if (remove) byId('dialog-save').textContent = t('연결 해제');
     else describeBinding();
     dialog.querySelector('details').open = false;
     setError(null, byId('form-error'));
@@ -292,7 +304,7 @@ export function mountQuota(root, api) {
       const problem = !alias || /sk-ant-/i.test(alias) ? '계정을 구분할 별칭을 입력하세요.'
         : snapshot.accounts.some(a => a.id !== editingId && a.alias.toLowerCase() === alias.toLowerCase()) ? '이미 사용 중인 계정 별칭입니다.' : '';
       if (problem) {
-        setError(new Error(problem), formError);
+        setError(new Error(t(problem)), formError);
         byId('alias').focus();
         return;
       }
@@ -312,7 +324,7 @@ export function mountQuota(root, api) {
       dialog.close();
     } catch (error) {
       setError(error, formError);
-      if (mode !== 'remove' && form.input?.secret && binding.value) formError.append(' 다시 저장하려면 다시 입력하세요.');
+      if (mode !== 'remove' && form.input?.secret && binding.value) formError.append(' ' + t('다시 저장하려면 다시 입력하세요.'));
     }
     finally {
       saving = signingIn = false;
@@ -368,7 +380,7 @@ export function mountQuota(root, api) {
   api.onWidget(showWidgetState);
   // 자동 새로고침 설정은 미니 위젯에서 바꾼다. 여기서는 켜져 있다는 것만 알린다.
   const showAuto = view => {
-    byId('auto').textContent = view?.enabled && view.days.length ? ' · 자동 새로고침 30분 주기 · ' + autoHoursText(view) : '';
+    byId('auto').textContent = view?.enabled && view.days.length ? ' · ' + t('자동 새로고침 30분 주기 · {hours}', { hours: autoHoursText(view) }) : '';
   };
   api.auto().then(showAuto, () => {});
   api.onAuto(showAuto);

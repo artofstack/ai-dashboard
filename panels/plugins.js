@@ -6,6 +6,7 @@ import { sources } from '../lib/network.js';
 import { bundleDir, bundledVersion, marketplaceDir } from '../lib/plugin-bundle.js';
 import { PLUGINS, key as pluginKey, latestCommit, manifestUrl, readSource, repoLabel } from '../lib/plugin-sources.js';
 import { commandExists } from '../lib/run.js';
+import { t } from '../public/i18n.js';
 
 // 같은 플러그인을 다른 마켓플레이스(예: pstack@다른이름)로 설치했어도 찾는다. 정해 둔 key 를 먼저 본다.
 function findInstall(installed, key) {
@@ -65,7 +66,7 @@ async function readClaude(installed, hasClaude, internet, entry) {
     removable: Boolean(install) && managed && install.scope === 'user',
     // 변경 기록 파일이 있으면 ⋯ 메뉴에 릴리스 기록이 붙는다(Codex 행에는 없다).
     ...(entry.changelog ? { releases: true } : {}),
-    source: `Claude 플러그인: ${install?.id ?? key}`,
+    source: { text: 'Claude 플러그인: {id}', values: { id: install?.id ?? key } },
     ...(byCommit ? { note: `${repoLabel(entry)} ${entry.ref}` } : {}),
     ...(version ? {} : { problem: missingProblem(installed, hasClaude) }),
   };
@@ -79,7 +80,7 @@ async function readClaude(installed, hasClaude, internet, entry) {
     withUpdateStatus(item, internet ? () => manifestVersion(manifestUrl(entry)) : () => bundledVersion(entry)),
     internet && upstream ? manifestVersion(upstream.url).catch(() => null) : null,
   ]);
-  return upstreamVersion ? { ...checked, note: `${upstream.label} ${upstreamVersion}` } : checked;
+  return upstreamVersion ? { ...checked, note: { text: upstream.label, values: { version: upstreamVersion } } } : checked;
 }
 
 // 업무망은 GitHub 대신 설치 파일에 넣어 온 커밋과 비교한다.
@@ -88,7 +89,7 @@ const latestCommitFor = (entry, internet) =>
     ? () => latestCommit(entry)
     : async () => {
         const bundled = (await readSource(bundleDir(entry)))?.commit;
-        if (!bundled) throw new Error('커밋 없음');
+        if (!bundled) throw new Error(t('커밋 없음'));
         return bundled;
       };
 
@@ -111,8 +112,8 @@ async function readCodex(hasCodex, internet, entry) {
     managed: install?.managed ?? true,
     removable: Boolean(install?.managed),
     source: entry.codex.kind === 'plugin'
-      ? `Codex 플러그인: ${install?.id ?? pluginKey(entry)}`
-      : `Codex 스킬: ~/.agents/skills (${install?.id ?? entry.plugin})`,
+      ? { text: 'Codex 플러그인: {id}', values: { id: install?.id ?? pluginKey(entry) } }
+      : { text: 'Codex 스킬: ~/.agents/skills ({id})', values: { id: install?.id ?? entry.plugin } },
     ...(version ? {} : { problem: needsCli ? '설치 안 됨 · Codex CLI 먼저 설치 필요' : '설치 안 됨' }),
   };
   if (!install) return item;

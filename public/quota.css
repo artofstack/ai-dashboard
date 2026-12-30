@@ -190,6 +190,7 @@
   .quota-field::before { content: attr(data-label); color: var(--quota-secondary); font-size: 11px; }
   .quota-time-cell { grid-column: 1 / -1; font-size: 11px; }
   .quota-time-cell::before { content: "확인 시각 "; font-family: var(--sans); }
+  html:lang(en) .quota-time-cell::before { content: "Checked "; }
   .quota-time-cell .quota-sub { display: inline; margin-left: 5px; }
   .quota-bottom { flex-wrap: wrap; gap: 4px 8px; }
 }

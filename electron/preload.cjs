@@ -1,6 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+contextBridge.exposeInMainWorld('appLanguage', ipcRenderer.sendSync('language'));
+
 contextBridge.exposeInMainWorld('dashboard', {
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    setLanguage: (choice) => ipcRenderer.invoke('settings:set-language', choice),
+    setLaunchAtLogin: (on) => ipcRenderer.invoke('settings:set-launch-at-login', on),
+  },
   quota: {
     state: () => ipcRenderer.invoke('quota:state'),
     save: (binding) => ipcRenderer.invoke('quota:save', binding),
