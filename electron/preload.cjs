@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('dashboard', {
     login: (binding) => ipcRenderer.invoke('quota:login', binding),
     cancelLogin: () => ipcRenderer.invoke('quota:cancelLogin'),
     remove: (id) => ipcRenderer.invoke('quota:remove', id),
+    move: (id, beforeId) => ipcRenderer.invoke('quota:move', id, beforeId),
     refresh: (scope, id) => ipcRenderer.invoke('quota:refresh', scope, id),
     pickProfile: () => ipcRenderer.invoke('quota:pickProfile'),
     toggleWidget: () => ipcRenderer.invoke('quota:toggleWidget'),

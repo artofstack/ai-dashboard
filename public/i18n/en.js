@@ -264,6 +264,7 @@ export const en = {
   '위젯 대표': 'Pin',
   '위젯 대표 계정에서 빼기': 'Unpin from widget',
   '위젯 대표 계정은 {n}개까지 고를 수 있습니다': 'You can pin up to {n} accounts to the widget',
+  '끌어서 순서 바꾸기 (키보드는 Alt + ↑↓)': 'Drag to reorder (or press Alt + ↑↓)',
   '위젯을 접었을 때 이 계정을 보여 주기': 'Show this account when the widget is collapsed',
   '{alias} 위젯 대표 계정에서 빼기': 'Unpin {alias} from widget',
   '{alias} 위젯 대표 계정으로 지정': 'Pin {alias} to widget',

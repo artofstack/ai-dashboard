@@ -3,6 +3,7 @@ import { autoHoursText } from './quota-auto.js';
 import { PIN_LIMIT, onPinsChanged, readPins, writePins } from './quota-pins.js';
 import { QUOTA_PLAN_GROUPS, quotaPlanLabel } from './quota-plans.js';
 import { PERIODS, STATES, confirmedAt, kst, messageText, nextChangeIn, readWindow, stateOf, viewState } from './quota-read.js';
+import { enableRowDrag } from './row-drag.js';
 
 function node(tag, cls, value) {
   const item = document.createElement(tag);
@@ -29,11 +30,14 @@ function tableRow(account, selected, now, pins) {
   const tr = node('tr', selected ? 'quota-selected' : '');
   tr.dataset.id = account.id;
   const identity = node('td', 'quota-name-cell');
+  const grip = node('span', 'quota-grip');
+  grip.title = t('끌어서 순서 바꾸기 (키보드는 Alt + ↑↓)');
   const picker = node('button', 'quota-account');
   picker.type = 'button';
   picker.dataset.pick = account.id;
   picker.setAttribute('aria-label', t('{alias} 상세 보기', { alias: account.alias }));
   picker.setAttribute('aria-pressed', String(selected));
+  picker.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
   const mark = node('span', 'quota-mark', Array.from(account.alias)[0]);
   mark.setAttribute('aria-hidden', 'true');
   const names = node('span');
@@ -41,7 +45,7 @@ function tableRow(account, selected, now, pins) {
   const plan = quotaPlanLabel(account.plan);
   if (plan) names.append(node('span', 'quota-sub', plan));
   picker.append(mark, names);
-  identity.append(picker);
+  identity.append(grip, picker);
   // 위젯을 접었을 때 보여 줄 대표 계정. 최대 PIN_LIMIT 개까지 고를 수 있다.
   const pinned = pins.includes(account.id);
   const pin = node('button', 'quota-pin');
@@ -169,6 +173,7 @@ export function mountQuota(root, api) {
   }
 
   function render() {
+    if (rowDrag.active()) return;
     clearTimeout(timeUpdate);
     const entries = snapshot?.accounts ?? [];
     const selected = entries.find(account => account.id === selectedId) || entries[0];
@@ -239,6 +244,16 @@ export function mountQuota(root, api) {
     catch (error) { setError(error); }
     finally { pending = false; render(); }
   }
+
+  // to 는 옮긴 뒤 목록에서의 번호다.
+  async function moveAccount(id, to) {
+    const others = snapshot.accounts.filter(account => account.id !== id);
+    try {
+      setError(null);
+      accept(await api.move(id, others[to]?.id ?? null));
+    } catch (error) { setError(error); }
+  }
+  const rowDrag = enableRowDrag(byId('rows'), { onDrop: moveAccount, onEnd: render });
 
   const formOf = kind => snapshot.connections.find(connection => connection.kind === kind)?.form;
 
@@ -352,6 +367,13 @@ export function mountQuota(root, api) {
     }
     const row = event.target.closest('tr[data-id]');
     if (row) { selectedId = row.dataset.id; render(); }
+  });
+  byId('rows').addEventListener('keydown', event => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    const from = snapshot?.accounts.findIndex(account => account.id === event.target.dataset.pick) ?? -1;
+    if (!step || !event.altKey || from < 0) return;
+    event.preventDefault();
+    if (snapshot.accounts[from + step]) moveAccount(event.target.dataset.pick, from + step);
   });
   byId('refresh-all').addEventListener('click', () => refresh('all'));
   byId('one').addEventListener('click', () => refresh('one'));

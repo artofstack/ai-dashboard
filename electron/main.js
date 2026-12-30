@@ -188,6 +188,7 @@ async function registerQuota() {
     login: (binding) => login.start(binding),
     cancelLogin: () => login.cancel(),
     remove: (id) => store.remove(id),
+    move: (id, beforeId) => store.move(id, beforeId),
     refresh: (scope, id) => store.refresh(scope, id),
     pickProfile: async () => {
       const result = await dialog.showOpenDialog(win, {
