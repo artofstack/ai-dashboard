@@ -16,6 +16,7 @@
       <nav class="view-switch" aria-label="앱 화면">
         <button id="view-dashboard" type="button" aria-controls="dashboard-view" aria-current="page">대시보드</button>
         <button id="view-quota" type="button" aria-controls="quota-view">구독 잔여량</button>
+        <button id="view-settings" type="button" aria-controls="settings-view">환경설정</button>
       </nav>
       <div id="dashboard-tools">
       <button id="history" class="tool" type="button" aria-pressed="false" title="Claude·Codex CLI 와 앱, pstack 의 버전이 오른 기록과 그때 바뀐 내용을 봅니다">업데이트 기록</button>
@@ -36,6 +37,24 @@
     <div class="slot" data-slot="right"></div>
   </main>
   <main id="quota-view" aria-label="구독 잔여량" hidden></main>
+  <main id="settings-view" aria-labelledby="settings-title" hidden>
+    <div class="settings">
+      <h1 id="settings-title">환경설정</h1>
+      <fieldset class="settings-section">
+        <legend>언어</legend>
+        <label class="settings-option"><input type="radio" name="language" value="system">시스템 언어 따름</label>
+        <label class="settings-option" lang="ko"><input type="radio" name="language" value="ko">한국어</label>
+        <label class="settings-option" lang="en"><input type="radio" name="language" value="en">English</label>
+        <p class="settings-help">대시보드와 미니 위젯에 바로 적용됩니다.</p>
+        <p id="settings-language-error" class="settings-error" role="alert" hidden></p>
+      </fieldset>
+      <fieldset class="settings-section">
+        <legend>시작</legend>
+        <label class="settings-option"><input id="settings-startup" type="checkbox">Windows 시작 시 실행</label>
+        <p id="settings-startup-error" class="settings-error" role="alert" hidden></p>
+      </fieldset>
+    </div>
+  </main>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

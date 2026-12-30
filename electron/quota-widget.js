@@ -2,6 +2,7 @@ import { BrowserWindow, screen } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { errorText, log } from '../lib/log.js';
 import { edgeRange, snapToEdges } from '../lib/widget-snap.js';
+import { t } from '../public/i18n.js';
 
 const START = { width: 260, height: 120 };
 const LIMIT = { width: 720, height: 960 };
@@ -16,6 +17,7 @@ const inside = (area, x, y) => x >= area.x && y >= area.y && x < area.x + area.w
 
 // 작은 잔여량 창. 열림 여부, 위치, 항상 위 여부는 다음 실행에도 이어진다.
 export function createQuotaWidget({ file, url, preload, icon, onToggle, dashboardShown }) {
+  const title = () => t('구독 잔여량 위젯');
   let win = null;
   let shown = false;
   let saved = read();
@@ -76,7 +78,7 @@ export function createQuotaWidget({ file, url, preload, icon, onToggle, dashboar
     shown = false;
     const current = new BrowserWindow({
       ...startBounds(),
-      title: '구독 잔여량 위젯',
+      title: title(),
       icon,
       show: false,
       frame: false,
@@ -217,6 +219,11 @@ export function createQuotaWidget({ file, url, preload, icon, onToggle, dashboar
     resize,
     isTop: () => saved.top,
     setTop,
+    // 언어를 바꾼 뒤 창 제목과 화면을 새로 그린다.
+    reload() {
+      win?.setTitle(title());
+      win?.webContents.reload();
+    },
     // 대시보드를 보이거나 숨길 때 불러 작업표시줄 표시를 맞춘다.
     syncTaskbar,
     contents: () => win?.webContents ?? null,

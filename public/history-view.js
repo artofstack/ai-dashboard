@@ -2,6 +2,7 @@
 // 플러그인 ⋯ 메뉴의 "릴리스 기록"도 같은 자리를 쓴다. 한 번에 하나만 열리고, 바꿔 열면 그 자리에서 내용만 바뀐다.
 // 변경사항은 항목을 펼칠 때 받는다. 한꺼번에 받으면 GitHub API 한도가 든다.
 
+import { locale, t } from './i18n.js';
 import { anyOpen, closeTips, onChange } from './plugin-tips-view.js';
 import { element, fillNotes, LOADING_NOTES } from './whats-new-view.js';
 
@@ -17,14 +18,14 @@ let savedScroll = 0;
 let savedPageScroll = 0;
 
 function when(at) {
-  if (!at) return '날짜 기록 없음';
-  return new Date(at).toLocaleString('ko-KR', {
+  if (!at) return t('날짜 기록 없음');
+  return new Date(at).toLocaleString(locale(), {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   });
 }
 
@@ -46,7 +47,7 @@ function attachNotes(article, notes, entry) {
   notes.addEventListener('click', () => {
     if (!body) {
       body = element('div', 'wn-body');
-      body.append(element('p', 'wn-note', LOADING_NOTES));
+      body.append(element('p', 'wn-note', t(LOADING_NOTES)));
       article.append(body);
       fillNotes(body, entry);
     } else {
@@ -62,15 +63,15 @@ function entryElement(entry) {
   const label = element('div', 'wn-entry-label');
   label.append(
     element('span', 'history-when', when(entry.at)),
-    element('span', 'wn-name', entry.name),
+    element('span', 'wn-name', t(entry.name)),
     element('span', 'wn-versions', `${entry.from} → ${entry.to}`),
   );
   const tools = element('div', 'history-tools');
-  const notes = element('button', 'wn-link', '변경사항');
+  const notes = element('button', 'wn-link', t('변경사항'));
   notes.type = 'button';
-  const link = element('button', 'wn-link', '전체 보기');
+  const link = element('button', 'wn-link', t('전체 보기'));
   link.type = 'button';
-  link.title = '브라우저에서 전체 변경사항 열기';
+  link.title = t('브라우저에서 전체 변경사항 열기');
   link.addEventListener('click', () => window.dashboard.openReleaseNotes(entry.id));
   tools.append(notes, link);
   head.append(label, tools);
@@ -85,7 +86,7 @@ async function paintHistory(target) {
   try {
     entries = await window.dashboard.updateHistory();
   } catch (err) {
-    if (list === target) target.replaceChildren(element('p', 'panel-error', `! 불러오기 실패: ${err.message}`));
+    if (list === target) target.replaceChildren(element('p', 'panel-error', t('! 불러오기 실패: {message}', { message: err.message })));
     shownKey = '';
     return;
   }
@@ -94,7 +95,7 @@ async function paintHistory(target) {
   if (list !== target || key === shownKey) return;
   shownKey = key;
   if (entries.length) target.replaceChildren(...entries.map(entryElement));
-  else target.replaceChildren(element('p', 'tips-summary', '아직 기록된 업데이트가 없습니다. Claude·Codex CLI 와 앱, pstack 의 버전이 오르면 여기에 쌓입니다.'));
+  else target.replaceChildren(element('p', 'tips-summary', t('아직 기록된 업데이트가 없습니다. Claude·Codex CLI 와 앱, pstack 의 버전이 오르면 여기에 쌓입니다.')));
 }
 
 function releaseElement(id, release, installed) {
@@ -104,14 +105,14 @@ function releaseElement(id, release, installed) {
   label.append(element('span', 'release-version', release.version));
   if (installed) {
     const order = compareVersions(release.version, installed);
-    if (order > 0) label.append(element('span', 'release-badge release-new', '새 버전'));
-    else if (order === 0) label.append(element('span', 'release-badge release-installed', '설치됨'));
+    if (order > 0) label.append(element('span', 'release-badge release-new', t('새 버전')));
+    else if (order === 0) label.append(element('span', 'release-badge release-installed', t('설치됨')));
   }
   if (release.title) label.append(element('span', 'release-title', release.title));
   if (release.date) {
-    label.append(element('span', 'history-when', new Date(release.date).toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' })));
+    label.append(element('span', 'history-when', new Date(release.date).toLocaleDateString(locale(), { month: '2-digit', day: '2-digit' })));
   }
-  const notes = element('button', 'wn-link', '변경사항');
+  const notes = element('button', 'wn-link', t('변경사항'));
   notes.type = 'button';
   head.append(label, notes);
   article.append(head);
@@ -120,9 +121,11 @@ function releaseElement(id, release, installed) {
 }
 
 function releaseSummary(releases, installed) {
-  if (!installed) return '설치돼 있지 않습니다.';
+  if (!installed) return t('설치돼 있지 않습니다.');
   const newer = releases.filter((r) => compareVersions(r.version, installed) > 0).length;
-  return newer ? `설치된 ${installed} 보다 새 버전 ${newer}개` : `최신 버전(${installed})이 설치돼 있습니다.`;
+  return newer
+    ? t('설치된 {installed} 보다 새 버전 {n}개', { installed, n: newer })
+    : t('최신 버전({installed})이 설치돼 있습니다.', { installed });
 }
 
 async function paintReleases(target) {
@@ -130,7 +133,7 @@ async function paintReleases(target) {
   try {
     result = await window.dashboard.releaseList(mode.id);
   } catch (err) {
-    if (list === target) target.replaceChildren(element('p', 'panel-error', `! 불러오기 실패: ${err.message}`));
+    if (list === target) target.replaceChildren(element('p', 'panel-error', t('! 불러오기 실패: {message}', { message: err.message })));
     shownKey = '';
     return;
   }
@@ -155,22 +158,22 @@ function paint() {
 }
 
 function header() {
-  const close = element('button', 'tips-close', '닫기');
+  const close = element('button', 'tips-close', t('닫기'));
   close.type = 'button';
   close.addEventListener('click', closeHistory);
   const head = element('div', 'tips-head');
   if (mode.kind === 'history') {
-    head.append(element('h2', 'tips-title', '업데이트 기록'), close);
+    head.append(element('h2', 'tips-title', t('업데이트 기록')), close);
     return head;
   }
   const { id } = mode;
-  const full = element('button', 'wn-link', '전체 보기');
+  const full = element('button', 'wn-link', t('전체 보기'));
   full.type = 'button';
-  full.title = '브라우저에서 전체 변경 기록 열기';
+  full.title = t('브라우저에서 전체 변경 기록 열기');
   full.addEventListener('click', () => window.dashboard.openReleaseNotes(id));
   const tools = element('div', 'history-tools');
   tools.append(full, close);
-  head.append(element('h2', 'tips-title', `${mode.name} 릴리스 기록`), tools);
+  head.append(element('h2', 'tips-title', t('{name} 릴리스 기록', { name: mode.name })), tools);
   return head;
 }
 
@@ -188,7 +191,7 @@ function show(next) {
   mode = next;
   shownKey = '';
   list = element('div', 'history-list');
-  list.append(element('p', 'wn-note', '불러오는 중…'));
+  list.append(element('p', 'wn-note', t('불러오는 중…')));
   section.replaceChildren(header(), list);
   center.scrollTop = 0;
   section.scrollIntoView({ block: 'start' });

@@ -1,7 +1,12 @@
+import { language, localize, t } from './i18n.js';
 import { quotaPlanLabel } from './quota-plans.js';
 import { DAY_NAMES, autoHoursText } from './quota-auto.js';
 import { onPinsChanged, readPins } from './quota-pins.js';
-import { PERIODS, confirmedAt, kst, nextChangeIn, readWindow, stateOf } from './quota-read.js';
+import { PERIODS, confirmedAt, kst, messageText, nextChangeIn, readWindow, stateOf } from './quota-read.js';
+
+// 계정 별칭 같은 사용자 데이터를 채우기 전에 HTML 의 문구를 먼저 바꾼다.
+document.documentElement.lang = language();
+localize(document);
 
 const api = window.quotaWidget;
 const PREFS_KEY = 'quota-widget';
@@ -133,7 +138,7 @@ function tile(view) {
   button.classList.toggle('is-busy', account.stage === 'running');
   button.classList.toggle('is-queued', account.stage === 'queued');
   button.setAttribute('aria-expanded', String(account.id === openId));
-  const parts = Object.entries(view.reads).map(([key, read]) => SHORT[key] + ' ' + (read.amount === undefined ? read.text : read.text + '%'));
+  const parts = Object.entries(view.reads).map(([key, read]) => t(SHORT[key]) + ' ' + (read.amount === undefined ? read.text : read.text + '%'));
   const label = [account.alias, ...parts, view.stateLabel].join(' · ');
   button.title = label;
   button.setAttribute('aria-label', label);
@@ -162,8 +167,8 @@ function pinChip(view) {
   button.type = 'button';
   button.dataset.id = account.id;
   const value = view.value === null ? '—' : Math.round(view.value) + '%';
-  button.title = account.alias + ' · 주간 ' + value + ' · ' + view.stateLabel;
-  button.setAttribute('aria-label', account.alias + ' 주간 ' + value + ', 펼쳐서 상세 보기');
+  button.title = t('{alias} · 주간 {value} · {state}', { alias: account.alias, value, state: view.stateLabel });
+  button.setAttribute('aria-label', t('{alias} 주간 {value}, 펼쳐서 상세 보기', { alias: account.alias, value }));
   button.append(ring(view, 20, 8), node('span', 'w-pin-name', account.alias), node('b', 'w-pin-value', value));
   if (view.failed) button.append(node('i', 'w-pin-alert'));
   return button;
@@ -188,35 +193,36 @@ function detail(view, now) {
   for (const key of ['week', 'five']) {
     const read = view.reads[key];
     const row = node('div', 'w-d-row is-' + toneOf(read));
-    row.append(node('span', 'w-d-label', SHORT[key]), bar(read),
+    row.append(node('span', 'w-d-label', t(SHORT[key])), bar(read),
       read.amount === undefined
         ? node('b', 'w-d-value w-d-word', read.text)
-        : node('b', 'w-d-value', (read.isPrevious ? '이전 ' : '') + read.text + '%'));
+        : node('b', 'w-d-value', read.isPrevious ? t('이전 {value}%', { value: read.text }) : read.text + '%'));
     rows.push(row, node('small', 'w-d-note', read.isPrevious && read.resetText ? read.resetText + ' · ' + read.note : read.note));
   }
-  if (account.message) rows.push(node('p', 'w-d-reason', account.message));
+  if (account.message) rows.push(node('p', 'w-d-reason', messageText(account.message)));
   const foot = node('div', 'w-d-foot');
   const at = confirmedAt(account);
-  const go = node('button', 'w-link', '대시보드에서 보기');
+  const go = node('button', 'w-link', t('대시보드에서 보기'));
   go.type = 'button';
   go.addEventListener('click', () => api.openDashboard(account.id));
-  foot.append(node('span', '', at === null ? '아직 확인한 값 없음' : '확인 ' + kst(at, now, true)), go);
+  foot.append(node('span', '', at === null ? t('아직 확인한 값 없음') : t('확인 {time}', { time: kst(at, now, true) })), go);
   rows.push(foot);
   return rows;
 }
 
 function statusText(views, hasPins) {
   const batch = snapshot?.batch;
-  if (batch) return '조회 중 ' + batch.done + '/' + batch.total;
+  if (batch) return t('조회 중 {done}/{total}', { done: batch.done, total: batch.total });
   if (!views.length) return '';
   const alerts = views.filter(v => v.tone === 'warning' || v.tone === 'critical' || v.failed).length;
-  if (prefs.folded && hasPins) return alerts ? '주의 ' + alerts : '';
+  const warning = alerts ? t('주의 {n}', { n: alerts }) : '';
+  if (prefs.folded && hasPins) return warning;
   if (prefs.folded) {
     const lowest = views.filter(v => v.value !== null).sort((a, b) => a.value - b.value)[0];
-    return [lowest ? '최저 ' + lowest.account.alias + ' ' + Math.round(lowest.value) + '%' : '', alerts ? '주의 ' + alerts : '']
+    return [lowest ? t('최저 {alias} {value}%', { alias: lowest.account.alias, value: Math.round(lowest.value) }) : '', warning]
       .filter(Boolean).join(' · ');
   }
-  return views.length + '개 계정' + (alerts ? ' · 주의 ' + alerts : '');
+  return [t('{n}개 계정', { n: views.length }), warning].filter(Boolean).join(' · ');
 }
 
 function renderFoot(accounts, now) {
@@ -225,21 +231,21 @@ function renderFoot(accounts, now) {
   el.foot.classList.toggle('is-running', Boolean(batch) || refreshing);
   el.progress.style.transform = 'scaleX(' + (batch ? batch.done / Math.max(batch.total, 1) : 0) + ')';
   el.refresh.disabled = !snapshot || refreshing || Boolean(batch) || !online || accounts.length === 0;
-  el.refresh.querySelector('span').textContent = batch ? '조회 중 ' + batch.done + '/' + batch.total : '전체 새로고침';
+  el.refresh.querySelector('span').textContent = batch ? t('조회 중 {done}/{total}', { done: batch.done, total: batch.total }) : t('전체 새로고침');
   const autoOn = Boolean(auto?.enabled && auto.days.length);
   if (refreshError) el.last.textContent = refreshError;
-  else if (snapshot && !online) el.last.textContent = snapshot.network === 'nexus' ? '업무망 · 저장된 값' : '망 확인 전 · 저장된 값';
-  else if (!Number.isFinite(snapshot?.lastAllAt)) el.last.textContent = '아직 전체 조회 전';
-  else el.last.textContent = '마지막 ' + clockText(snapshot.lastAllAt, now, true);
-  if (autoOn && auto.nextAt && !refreshError && online) el.last.append(node('small', '', '다음 자동 ' + clockText(auto.nextAt, now)));
+  else if (snapshot && !online) el.last.textContent = t(snapshot.network === 'nexus' ? '업무망 · 저장된 값' : '망 확인 전 · 저장된 값');
+  else if (!Number.isFinite(snapshot?.lastAllAt)) el.last.textContent = t('아직 전체 조회 전');
+  else el.last.textContent = t('마지막 {time}', { time: clockText(snapshot.lastAllAt, now, true) });
+  if (autoOn && auto.nextAt && !refreshError && online) el.last.append(node('small', '', t('다음 자동 {time}', { time: clockText(auto.nextAt, now) })));
   // 줄여 쓴 시각이라도 잘릴 수 있으니, 올리면 연도까지 다 보이게 한다.
   el.last.title = [
-    Number.isFinite(snapshot?.lastAllAt) && !refreshError && online ? '마지막 ' + fullClock(snapshot.lastAllAt, true) : '',
-    autoOn && auto.nextAt && !refreshError && online ? '다음 자동 ' + fullClock(auto.nextAt) : '',
+    Number.isFinite(snapshot?.lastAllAt) && !refreshError && online ? t('마지막 {time}', { time: fullClock(snapshot.lastAllAt, true) }) : '',
+    autoOn && auto.nextAt && !refreshError && online ? t('다음 자동 {time}', { time: fullClock(auto.nextAt) }) : '',
   ].filter(Boolean).join('\n');
   el.last.classList.toggle('is-error', Boolean(refreshError));
   el.autoOpen.classList.toggle('is-on', autoOn);
-  el.autoOpen.title = '자동 새로고침 · ' + (autoOn ? '30분 주기 · ' + autoHoursText(auto) : '꺼짐');
+  el.autoOpen.title = autoOn ? t('자동 새로고침 · 30분 주기 · {hours}', { hours: autoHoursText(auto) }) : t('자동 새로고침 · 꺼짐');
 }
 
 function showEmpty(text, action, onClick) {
@@ -269,7 +275,7 @@ function render() {
   el.pins.hidden = !showPins;
   el.w.classList.toggle('has-pins', showPins);
   if (showPins) el.pins.replaceChildren(...pinViews.map(pinChip));
-  el.status.textContent = snapshot ? statusText(views, pinViews.length > 0) : '읽는 중…';
+  el.status.textContent = snapshot ? statusText(views, pinViews.length > 0) : t('읽는 중…');
   shownIds = views.map(view => view.account.id);
   el.picker.hidden = panel !== 'pick';
   el.autoPanel.hidden = panel !== 'auto';
@@ -290,8 +296,8 @@ function render() {
 
   if (panel === 'pick') renderPicker(orderedAccounts());
   else if (panel === 'auto') renderAuto();
-  else if (snapshot && accounts.length === 0) showEmpty('연결한 계정이 없습니다.', '대시보드에서 연결', () => api.openDashboard());
-  else if (snapshot && views.length === 0) showEmpty('표시할 계정을 선택하세요.', '계정 선택', () => setPanel('pick'));
+  else if (snapshot && accounts.length === 0) showEmpty(t('연결한 계정이 없습니다.'), t('대시보드에서 연결'), () => api.openDashboard());
+  else if (snapshot && views.length === 0) showEmpty(t('표시할 계정을 선택하세요.'), t('계정 선택'), () => setPanel('pick'));
   renderFoot(accounts, now);
 
   const wait = nextChangeIn(accounts, now);
@@ -320,7 +326,7 @@ function renderPicker(accounts) {
       return item;
     }));
   if (focused) el.list.querySelector(`input[value="${CSS.escape(focused)}"]`)?.focus();
-  el.count.textContent = accounts.filter(a => watched.has(a.id)).length + '/' + accounts.length + '개 표시';
+  el.count.textContent = t('{shown}/{total}개 표시', { shown: accounts.filter(a => watched.has(a.id)).length, total: accounts.length });
 }
 
 function setWatched(ids) {
@@ -339,8 +345,8 @@ function clockText(at, now, seconds = false) {
   const time = full.slice(full.lastIndexOf(' ') + 1);
   const gap = kstDay(at) - kstDay(now);
   if (gap === 0) return time;
-  if (gap === 1) return '내일 ' + time;
-  if (gap === -1) return '어제 ' + time;
+  if (gap === 1) return t('내일 {time}', { time });
+  if (gap === -1) return t('어제 {time}', { time });
   return full.slice(5, 10) + ' ' + time;
 }
 const hourLabel = value => String(value).padStart(2, '0') + ':00';
@@ -356,9 +362,9 @@ function renderAuto() {
   el.autoStart.value = String(auto.start);
   el.autoEnd.value = String(auto.end);
   for (const chip of el.autoDays.children) chip.setAttribute('aria-pressed', String(auto.days.includes(Number(chip.value))));
-  el.autoNext.textContent = !auto.enabled ? '꺼져 있음'
-    : !auto.days.length ? '요일을 하나 이상 고르세요'
-    : auto.nextAt ? autoHoursText(auto) + ' · 다음 ' + clockText(auto.nextAt, Date.now()) : autoHoursText(auto);
+  el.autoNext.textContent = !auto.enabled ? t('꺼져 있음')
+    : !auto.days.length ? t('요일을 하나 이상 고르세요')
+    : auto.nextAt ? t('{hours} · 다음 {time}', { hours: autoHoursText(auto), time: clockText(auto.nextAt, Date.now()) }) : autoHoursText(auto);
   el.autoError.hidden = !autoError;
   el.autoError.textContent = autoError;
 }
@@ -368,7 +374,7 @@ async function saveAuto(patch) {
   autoError = '';
   try { acceptAuto(await api.setAuto({ ...auto, ...patch })); }
   catch (error) {
-    autoError = (error instanceof Error ? error.message : '설정을 저장하지 못했습니다.')
+    autoError = (error instanceof Error ? error.message : t('설정을 저장하지 못했습니다.'))
       .replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '');
     render();
   }
@@ -413,7 +419,7 @@ async function refreshAll() {
   render();
   try { accept(await api.refreshAll()); }
   catch (error) {
-    refreshError = (error instanceof Error ? error.message : '조회하지 못했습니다.')
+    refreshError = (error instanceof Error ? error.message : t('조회하지 못했습니다.'))
       .replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '');
   }
   finally { refreshing = false; render(); }
@@ -541,7 +547,7 @@ el.refresh.addEventListener('click', refreshAll);
 fillHours(el.autoStart, 0, 23);
 fillHours(el.autoEnd, 1, 24);
 el.autoDays.replaceChildren(...DAY_NAMES.map((name, day) => {
-  const chip = node('button', 'w-day', name);
+  const chip = node('button', 'w-day', t(name));
   chip.type = 'button';
   chip.value = String(day);
   return chip;
@@ -565,7 +571,7 @@ $('close').addEventListener('click', () => api.close());
 // 항상 위는 창 설정이라 메인 프로세스가 기억한다. 화면은 받은 값을 그대로 보여 준다.
 function showTop(on) {
   el.top.setAttribute('aria-pressed', String(on));
-  el.top.title = '항상 위 · ' + (on ? '켜짐' : '꺼짐 (작업표시줄에서 찾을 수 있습니다)');
+  el.top.title = t(on ? '항상 위 · 켜짐' : '항상 위 · 꺼짐 (작업표시줄에서 찾을 수 있습니다)');
 }
 el.top.addEventListener('click', () => {
   api.setTop(el.top.getAttribute('aria-pressed') !== 'true').then(showTop, () => {});
@@ -588,6 +594,6 @@ api.onAuto(acceptAuto);
 api.auto().then(acceptAuto, () => {});
 render();
 api.state().then(accept, () => {
-  el.status.textContent = '읽기 실패';
-  showEmpty('잔여량을 읽지 못했습니다.', '다시 읽기', () => api.state().then(accept, () => {}));
+  el.status.textContent = t('읽기 실패');
+  showEmpty(t('잔여량을 읽지 못했습니다.'), t('다시 읽기'), () => api.state().then(accept, () => {}));
 });

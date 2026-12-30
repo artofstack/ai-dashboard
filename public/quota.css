@@ -88,7 +88,8 @@
 #quota-count { margin-left: 4px; color: #c2b4a9; font: 14px var(--mono); }
 #quota-summary { color: var(--quota-secondary); font-size: 12px; text-align: right; }
 .quota-table-box { border: 1px solid var(--quota-border); border-radius: 9px; background: var(--surface); overflow: hidden; }
-.quota-table-box table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+/* 끌어서 옮기는 행에 구분선이 따라가려면 선이 표가 아니라 칸에 속해야 한다(separate). */
+.quota-table-box table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .quota-table-box th { height: 34px; background: #1b1612; color: var(--quota-faint); font-size: 11.5px; font-weight: 500; text-align: left; }
 .quota-table-box :is(th,td) { padding: 6px 15px; }
 .quota-table-box :is(th,td):first-child { padding-left: 22px; }
@@ -167,7 +168,7 @@
 @media (max-width: 900px) {
   .quota-heading { align-items: flex-start; flex-direction: column; gap: 13px; }
   .quota-table-box :is(td,th) { padding-inline: 9px; }
-  .quota-table-box :is(td,th):first-child { padding-left: 13px; }
+  .quota-table-box :is(td,th):first-child { padding-left: 18px; }
   .quota-meter { width: 33px; }
 }
 @media (max-width: 690px) {
@@ -190,9 +191,24 @@
   .quota-field::before { content: attr(data-label); color: var(--quota-secondary); font-size: 11px; }
   .quota-time-cell { grid-column: 1 / -1; font-size: 11px; }
   .quota-time-cell::before { content: "확인 시각 "; font-family: var(--sans); }
+  html:lang(en) .quota-time-cell::before { content: "Checked "; }
   .quota-time-cell .quota-sub { display: inline; margin-left: 5px; }
   .quota-bottom { flex-wrap: wrap; gap: 4px 8px; }
 }
+
+/* 끌어서 순서 바꾸기: 행 어디를 잡아도 끌리고, 왼쪽 점 손잡이는 끌 수 있다는 표시다. */
+.quota-table-box tbody tr { user-select: none; }
+.quota-grip {
+  position: absolute; left: 7px; top: 50%; width: 8px; height: 15px; transform: translateY(-50%); cursor: grab;
+  background: radial-gradient(circle, #a8968a 1px, transparent 1.5px) 0 0 / 4px 5px; opacity: .45; transition: opacity .18s;
+}
+.quota-table-box tr:hover .quota-grip { opacity: 1; }
+.quota-table-box tr:only-child .quota-grip { display: none; }
+.is-sorting tr { transition: transform .16s ease-out; }
+.is-sorting, .is-sorting * { cursor: grabbing !important; }
+.quota-table-box tbody tr.is-dragging { position: relative; z-index: 2; background: #2a1f19; box-shadow: 0 8px 22px #0009; transition: none; }
+@media (max-width: 900px) { .quota-grip { left: 6px; } }
+@media (max-width: 690px) { .quota-grip { left: -11px; } }
 
 /* 위젯 대표 계정: 글자가 붙은 칩. 고르지 않은 계정은 회색 테두리, 고른 계정은 주황으로 채운다. */
 .quota-name-cell { position: relative; padding-right: 112px !important; }
@@ -210,4 +226,15 @@
 .quota-pin[aria-pressed="true"] .quota-pin-dot { opacity: 1; }
 .quota-page .quota-pin:not(:disabled):active { transform: translateY(-50%) scale(.96); }
 .quota-page .quota-pin:disabled { opacity: .35; cursor: default; }
-.quota-pins-count { margin-left: 10px; color: var(--quota-faint); font: 500 11.5px var(--sans); letter-spacing: 0; cursor: help; }
+.quota-pins-count { margin-left: 10px; color: var(--quota-faint); font: 500 11.5px var(--sans); letter-spacing: 0; cursor: help; white-space: nowrap; }
+/* 창이 좁으면 칩의 글자를 빼고 링만 남겨 계정 이름 자리를 넓힌다. 버튼의 뜻은 title 과 aria-label 로 알린다. */
+@media (max-width: 1100px) {
+  .quota-name-cell { padding-right: 50px !important; }
+  .quota-page .quota-pin { padding: 0 5px; }
+  .quota-pin span { display: none; }
+}
+@media (max-width: 900px) {
+  .quota-table-box th:first-child { width: 32%; }
+  .quota-table-box :is(th:nth-child(2),th:nth-child(3)) { width: 18.5%; }
+  .quota-table-box th:nth-child(4) { width: 16%; }
+}

@@ -53,6 +53,33 @@ const fullResult = (five, week, at = Date.now()) => ({
   status: 'ok', windows: { five: { remaining: five, resetsAt: at + 1000 }, week: { remaining: week } }, at,
 });
 
+test('moving an account changes only the order, also while a refresh is running', async t => {
+  let answer;
+  const asked = new Promise(resolve => { answer = resolve; });
+  const f = await fixture(t, { query: async () => { await asked; return fullResult(80, 50); } });
+  for (const name of ['A', 'B', 'C']) await f.add(name);
+  const names = ({ accounts }) => accounts.map(a => a.alias).join('');
+  const [a, b, c] = (await f.store.state()).accounts.map(account => account.id);
+
+  assert.equal(names(await f.store.move(c, a)), 'CAB');
+  assert.equal(names(await f.store.move(c, null)), 'ABC');
+  assert.equal(names(await f.store.move(b, b)), 'ABC');
+  await assert.rejects(f.store.move(a, 'gone'), /등록된 계정을 찾을 수 없습니다/);
+  assert.equal(names(await f.store.state()), 'ABC');
+
+  const finished = f.next(snapshot => !snapshot.batch && snapshot.accounts.every(account => account.attempt));
+  await f.store.refresh('all');
+  assert.equal(names(await f.store.move(a, null)), 'BCA');
+  answer();
+  const done = await finished;
+  assert.equal(names(done), 'BCA');
+  assert.deepEqual(done.accounts.map(account => account.state), ['ok', 'ok', 'ok']);
+
+  const reopened = await createQuotaStore(f.config).state();
+  assert.equal(names(reopened), 'BCA');
+  assert.deepEqual(reopened.accounts.map(account => account.windows), done.accounts.map(account => account.windows));
+});
+
 test('plan edits keep quota data and the connection for every kind', async t => {
   const calls = [];
   const f = await fixture(t, { query: async opened => { calls.push(opened); return fullResult(80, 50); } });

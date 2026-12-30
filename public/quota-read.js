@@ -1,4 +1,5 @@
 // 구독 잔여량 화면과 미니 위젯이 같은 기준으로 값을 읽도록 판정 규칙을 한곳에 둔다.
+import { t } from './i18n.js';
 import { quotaPlanHasPeriod } from './quota-plans.js';
 
 export const PERIODS = { five: '5시간 잔여', week: '주간 잔여' };
@@ -14,12 +15,20 @@ const clock = new Intl.DateTimeFormat('en-GB', {
 });
 export const numbers = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 
+// quota-store.js 가 조회 결과의 안내 문구 뒤에 붙인다. 붙은 문장은 열쇠가 아니라서 나눠 번역한다.
+export const SAVE_FAILED = '결과를 디스크에 저장하지 못했습니다.';
+
+export function messageText(message) {
+  if (!message.endsWith(' ' + SAVE_FAILED)) return t(message);
+  return messageText(message.slice(0, -(SAVE_FAILED.length + 1))) + ' ' + t(SAVE_FAILED);
+}
+
 export function kst(at, now, seconds = false) {
   if (!Number.isFinite(at)) return '—';
   const part = Object.fromEntries(clock.formatToParts(at).map(({ type, value }) => [type, value]));
   const time = part.hour + ':' + part.minute + (seconds ? ':' + part.second : '');
   const isToday = Math.floor((at + 9 * 3600_000) / 86400_000) === Math.floor((now + 9 * 3600_000) / 86400_000);
-  if (isToday) return seconds ? time : '오늘 ' + time;
+  if (isToday) return seconds ? time : t('오늘 {time}', { time });
   return part.year + '.' + part.month + '.' + part.day + ' ' + time;
 }
 
@@ -36,27 +45,31 @@ export function viewState(account) {
 }
 
 export function stateOf(account) {
-  return STATES[account.stage || viewState(account)] || STATES.error;
+  const [label, tone] = STATES[account.stage || viewState(account)] || STATES.error;
+  return [t(label), tone];
 }
 
 export function readWindow(account, key, now) {
   const sample = account.windows[key];
   if (!quotaPlanHasPeriod(account.plan, key) && !account.reported.includes(key)) {
-    return { text: '해당 없음', note: '이 플랜은 주간 한도만 적용', tone: 'muted', absent: true };
+    return { text: t('해당 없음'), note: t('이 플랜은 주간 한도만 적용'), tone: 'muted', absent: true };
   }
   const missingThisTurn = account.state === 'partial' && !account.reported.includes(key);
   if (sample && Number.isFinite(sample.resetsAt) && sample.resetsAt <= now) {
-    return { text: '새 조회 필요', note: '초기화 시각 경과', tone: 'muted' };
+    return { text: t('새 조회 필요'), note: t('초기화 시각 경과'), tone: 'muted' };
   }
   if (missingThisTurn) {
-    return { text: '미제공', note: sample ? '이전 ' + numbers.format(sample.remaining) + '% · ' + kst(sample.at, now, true) : '이번 응답에 값 없음', tone: 'muted' };
+    const note = sample
+      ? t('이전 {value}% · {time}', { value: numbers.format(sample.remaining), time: kst(sample.at, now, true) })
+      : t('이번 응답에 값 없음');
+    return { text: t('미제공'), note, tone: 'muted' };
   }
-  if (!sample) return { text: '확인 전', note: '확인한 값 없음', tone: 'muted' };
+  if (!sample) return { text: t('확인 전'), note: t('확인한 값 없음'), tone: 'muted' };
   const isPrevious = Boolean(account.stage) || ['auth','error'].includes(account.state) || now - sample.at >= FRESH_FOR;
-  const resetText = Number.isFinite(sample.resetsAt) ? kst(sample.resetsAt, now) + ' 초기화' : '초기화 시각 미제공';
+  const resetText = Number.isFinite(sample.resetsAt) ? t('{time} 초기화', { time: kst(sample.resetsAt, now) }) : t('초기화 시각 미제공');
   return {
     amount: sample.remaining, text: numbers.format(sample.remaining), isPrevious,
-    note: isPrevious ? '이전 확인 ' + kst(sample.at, now, true) : resetText,
+    note: isPrevious ? t('이전 확인 {time}', { time: kst(sample.at, now, true) }) : resetText,
     resetText, tone: isPrevious ? 'muted' : sample.remaining <= 20 ? 'warning' : 'normal',
   };
 }

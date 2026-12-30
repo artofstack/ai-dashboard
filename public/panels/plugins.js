@@ -1,3 +1,4 @@
+import { t, tMessage } from '../i18n.js';
 import { actionControls, statusView } from './version-tiles.js';
 import { openReleases, syncReleases } from '../history-view.js';
 import { anyOpen, hasTips, isOpen, onChange, tagline, toggle } from '../plugin-tips-view.js';
@@ -44,13 +45,14 @@ function agentCell(item, update) {
   const cell = element('div', 'plugin-cell');
   cell.setAttribute('role', 'group');
   cell.setAttribute('aria-label', `${item.name} ${AGENTS[item.agent]}`);
-  cell.title = [item.version ? `설치된 버전 ${item.version}` : item.problem, item.source, item.note].filter(Boolean).join('\n');
+  const current = item.version ? t('설치된 버전 {version}', { version: t(item.version) }) : t(item.problem);
+  cell.title = [current, item.source, item.note].filter(Boolean).map(tMessage).join('\n');
   if (!item.version) {
     // 설치할 수 없는 이유는 길어서 목록 위에 한 번만 적는다(renderNotice).
     cell.append(update ?? element('span', `plugin-state ${status.className}`, '–'));
     return cell;
   }
-  const version = item.version.split(' ')[0];
+  const version = t(item.version).split(' ')[0];
   cell.append(
     update ?? element('span', `plugin-state ${status.className}`, status.text),
     update && status.kind !== 'current'
@@ -66,9 +68,10 @@ function askInRow(row, item) {
   return new Promise((resolve) => {
     const where = AGENTS[item.agent];
     const box = element('div', 'plugin-confirm');
-    box.append(element('span', 'plugin-confirm-text', `${item.name} 을(를) ${where} 에서 삭제할까요? 다시 설치할 수 있습니다.`));
-    const cancel = button('plugin-confirm-cancel', '취소');
-    const ok = button('plugin-confirm-ok', '삭제');
+    const question = t('{name} 을(를) {where} 에서 삭제할까요? 다시 설치할 수 있습니다.', { name: t(item.name), where });
+    box.append(element('span', 'plugin-confirm-text', question));
+    const cancel = button('plugin-confirm-cancel', t('취소'));
+    const ok = button('plugin-confirm-ok', t('삭제'));
     const done = (answer) => {
       box.remove();
       resolve(answer);
@@ -100,14 +103,14 @@ function menuFor(name, group, removeButtons, releaseItem) {
     menu.append(item);
   };
   if (hasTips(group)) {
-    const tips = button('', '사용 팁 열기');
+    const tips = button('', t('사용 팁 열기'));
     tips.addEventListener('click', () => {
       if (!isOpen(group)) toggle(group, name);
     });
     entry(tips);
   }
   if (releaseItem) {
-    const releases = button('', '릴리스 기록');
+    const releases = button('', t('릴리스 기록'));
     releases.addEventListener('click', () => openReleases({ id: group, name, installed: releaseItem.version }));
     entry(releases);
   }
@@ -126,7 +129,7 @@ function menuFor(name, group, removeButtons, releaseItem) {
   });
 
   const more = button('plugin-more', '⋯');
-  more.setAttribute('aria-label', `${name} 메뉴`);
+  more.setAttribute('aria-label', t('{name} 메뉴', { name }));
   more.setAttribute('aria-haspopup', 'menu');
   more.popoverTargetElement = menu;
   return [more, menu];
@@ -155,8 +158,9 @@ function renderRow(items, marks) {
   const cells = Object.keys(AGENTS).map((agent) => {
     const item = items.find((candidate) => candidate.agent === agent);
     if (!item) return element('div', 'plugin-cell');
+    const where = { agent: AGENTS[agent] };
     const controls = actionControls(item, statusView(item).kind, {
-      verbs: { remove: `${AGENTS[agent]} 에서 삭제` },
+      remove: { label: t('{agent} 에서 삭제', where), running: t('{agent} 에서 삭제 중…', where) },
       confirmRemove: (target) => askInRow(row, target),
     });
     if (controls.remove) removeButtons.push(controls.remove);
@@ -169,7 +173,7 @@ function renderRow(items, marks) {
 
   if (hasTips(group)) {
     row.classList.add('plugin-row-selectable');
-    const hint = element('span', 'tile-tips', '팁 ›');
+    const hint = element('span', 'tile-tips', t('팁 ›'));
     hint.setAttribute('aria-hidden', 'true');
     name.append(hint);
     const select = () => toggle(group, first.name);
@@ -205,7 +209,7 @@ function moveWithArrows(event) {
 // 설치할 방법이 없는 이유(먼저 깔아야 하는 CLI, 목록 읽기 실패). 플러그인마다 같은 말이라 한 번씩만 적는다.
 function renderNotice(items) {
   const blocked = items.filter((item) => !item.version && !item.updatable && item.problem);
-  const reasons = new Set(blocked.map((item) => `${AGENTS[item.agent]}: ${item.problem}`));
+  const reasons = new Set(blocked.map((item) => `${AGENTS[item.agent]}: ${t(item.problem)}`));
   return [...reasons].map((reason) => element('p', 'plugin-notice', reason));
 }
 
@@ -213,11 +217,11 @@ function renderToolbar(groups, rowEls, onFilter) {
   const bar = element('div', 'plugin-toolbar');
   const filters = element('div', 'plugin-filters');
   filters.setAttribute('role', 'group');
-  filters.setAttribute('aria-label', '보기');
+  filters.setAttribute('aria-label', t('보기'));
   for (const option of FILTERS) {
     const count = groups.filter((items) => option.test(items)).length;
     const chip = button('plugin-filter');
-    chip.append(option.label, element('span', 'plugin-filter-count', String(count)));
+    chip.append(t(option.label), element('span', 'plugin-filter-count', String(count)));
     chip.setAttribute('aria-pressed', String(filter === option.id));
     chip.addEventListener('click', () => onFilter(option.id));
     filters.append(chip);
@@ -228,7 +232,7 @@ function renderToolbar(groups, rowEls, onFilter) {
   // 필터로 가려진 행도 센다.
   const pending = () => rowEls.flatMap((row) => [...row.querySelectorAll('.tile-update-available:not(:disabled)')]);
   if (pending().length > 1) {
-    const all = button('plugin-update-all', `모두 업데이트 ${pending().length}`);
+    const all = button('plugin-update-all', t('모두 업데이트 {n}', { n: pending().length }));
     all.addEventListener('click', () => {
       all.disabled = true;
       for (const update of pending()) update.click();
@@ -265,7 +269,7 @@ export function render(body, data) {
     list.replaceChildren(...shown.map(({ row }) => row));
     columns.hidden = shown.length === 0;
     empty.hidden = shown.length > 0;
-    empty.textContent = filter === 'update' ? '업데이트할 플러그인이 없습니다. 모두 최신입니다.' : '모든 플러그인이 설치돼 있습니다.';
+    empty.textContent = t(filter === 'update' ? '업데이트할 플러그인이 없습니다. 모두 최신입니다.' : '모든 플러그인이 설치돼 있습니다.');
   };
   const paint = () => {
     apply();
